@@ -92,16 +92,38 @@ function renderUpdateBanner() {
   b.classList.remove('hidden');
 }
 
+// Ro'yxat bitta joydan olinadi: https://wmteam95.github.io (apps.json + projects.json).
+// Oxirgi muvaffaqiyatli nusxa saqlanadi, internet bo'lmasa o'shanisi ko'rsatiladi.
+const SITE = 'https://wmteam95.github.io';
+const PROJ_CACHE = 'projects-cache-v1';
+function appsToGroup(list) {
+  const all = { abbr: 'VM', title: 'Barcha dasturlar', desc: 'Windows va Android dasturlari bitta sahifada', color: '#0B0D12', links: [{ label: 'Sahifa', url: SITE }] };
+  return [all, ...list.filter((a) => a && a.name && a.url).map((a) => ({
+    abbr: a.abbr || a.name.slice(0, 2).toUpperCase(),
+    title: a.name,
+    desc: [a.tagline, a.platform].filter(Boolean).join(' · '),
+    color: a.color || '#3E5BD8',
+    links: [{ label: 'Yuklab olish', url: a.url }],
+  }))];
+}
+function applyProjects(g, rerender) {
+  if (!g || !Array.isArray(g.apps)) return;
+  projects = { channels: g.channels || projects.channels, sites: g.sites || projects.sites, apps: g.apps };
+  if (rerender && route === 'about' && aboutTab === 'projects') render();
+}
+try { applyProjects(JSON.parse(localStorage.getItem(PROJ_CACHE) || 'null'), false); } catch { /* bo'sh */ }
+
 async function refreshProjects() {
   if (!navigator.onLine) return;
   try {
-    const r = await fetch('https://raw.githubusercontent.com/wmteam95/ka-screen-recorder/main/projects.json', { cache: 'no-store' });
-    if (!r.ok) return;
-    const j = await r.json();
-    if (j.groups && Array.isArray(j.groups.apps)) {
-      projects = j.groups;
-      if (route === 'about' && aboutTab === 'projects') render();
-    }
+    const [ra, rp] = await Promise.all([fetch(SITE + '/apps.json', { cache: 'no-store' }), fetch(SITE + '/projects.json', { cache: 'no-store' })]);
+    if (!ra.ok) return;
+    const apps = await ra.json();
+    const pj = rp.ok ? await rp.json() : {};
+    if (!Array.isArray(apps) || !apps.length) return;
+    const g = { channels: pj.channels, sites: pj.sites, apps: appsToGroup(apps) };
+    try { localStorage.setItem(PROJ_CACHE, JSON.stringify(g)); } catch { /* joy yo'q */ }
+    applyProjects(g, true);
   } catch { /* oflayn */ }
 }
 
