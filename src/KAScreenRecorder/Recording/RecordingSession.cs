@@ -198,7 +198,7 @@ public sealed class RecordingSession
         byte[]? last = null;
         long n = 0;
         var windowHandle = new IntPtr(_o.WindowHandle);
-        var rop = Native.SRCCOPY | Native.CAPTUREBLT;
+        var rop = _o.CaptureLayered ? Native.SRCCOPY | Native.CAPTUREBLT : Native.SRCCOPY;
         var smooth = _o.FollowSmooth switch { "low" => 0.06, "high" => 0.25, _ => 0.12 };
 
         try

@@ -369,7 +369,7 @@ function recordOptions(extra = {}) {
     micEnabled: s.micEnabled, micDevice: s.micDevice, micVolume: s.micVolume, noise: s.noise,
     sysEnabled: s.sysEnabled, sysDevice: s.sysDevice, sysVolume: s.sysVolume,
     showKeys: s.showKeys, keysAll: s.keysAll, keyPos: s.keyPos, keySize: s.keySize, keyMs: s.keyMs, saveSrt: s.saveSrt,
-    clickEffect: s.clickEffect, cursorMode: s.cursorOn ? s.cursorMode : 'none', showCursor: s.showCursor, followSmooth: s.followSmooth,
+    clickEffect: s.clickEffect, cursorMode: s.cursorOn ? s.cursorMode : 'none', showCursor: s.showCursor, followSmooth: s.followSmooth, captureLayered: s.captureLayered,
     countdown: s.countdown, focusIcons: s.focusMode && s.focusIcons, focusNotifications: s.focusMode && s.focusNotifications,
     markers: s.markers, hideWindow: s.hideWindow,
     folder: folder(), fileName: resolveName(s, sizeStr()),
@@ -562,6 +562,7 @@ function setVideo(b) {
       row('Sifat', 'Yuqori — dars uchun tavsiya etiladi', select(s.quality, [['high', 'Yuqori (dars uchun)'], ['medium', "O'rta"], ['small', 'Kichik fayl']], (v) => set('quality', v))),
       row('Kursorni ko\'rsatish', null, sw('showCursor')),
       row('Ergashish silliqligi', "Sichqonchaga ergashish rejimida kadr qanchalik tez surilishi", select(s.followSmooth, [['low', 'Sekin (eng silliq)'], ['mid', "O'rta"], ['high', 'Tez']], (v) => set('followSmooth', v))),
+      row('Shaffof oynalarni ham olish', "Menyu yoki maslahat oynalari videoda ko'rinmasa yoqing. Ba'zi kompyuterlarda kursor miltillashi mumkin", sw('captureLayered')),
       row('Xavfsiz yozish', "Tok o'chsa yoki dastur yopilib qolsa ham video .ka-temp papkasida saqlanib qoladi", h('span', { class: 'ok' }, 'Doim yoqilgan'))));
 }
 

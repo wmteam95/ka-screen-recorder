@@ -12,7 +12,7 @@ const DEFAULTS = {
     micEnabled: true, micDevice: '', micVolume: 100, noise: 2, sysEnabled: true, sysDevice: '', sysVolume: 80,
     // effektlar
     showKeys: true, keysAll: false, keyPos: 'bottom-center', keySize: 'm', keyMs: 1500, saveSrt: true,
-    clickEffect: true, cursorOn: true, cursorMode: 'ring', showCursor: true, followSmooth: 'mid',
+    clickEffect: true, cursorOn: true, cursorMode: 'ring', showCursor: true, followSmooth: 'mid', captureLayered: false,
     countdown: true, focusMode: true, focusIcons: true, focusNotifications: true, markers: true,
     // umumiy
     folder: '', hideWindow: true, autoUpdate: true, lastUpdateCheck: null,

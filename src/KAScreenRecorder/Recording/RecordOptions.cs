@@ -36,6 +36,7 @@ public sealed class RecordOptions
     public string CursorMode = "ring";     // none | ring | spotlight
     public bool ShowCursor = true;
     public string FollowSmooth = "mid";    // low | mid | high
+    public bool CaptureLayered;            // CAPTUREBLT: shaffof oynalar (kursor miltillashi mumkin)
 
     public bool Countdown = true;
     public bool FocusIcons = true;
@@ -82,6 +83,7 @@ public sealed class RecordOptions
         o.CursorMode = S("cursorMode", o.CursorMode);
         o.ShowCursor = B("showCursor", true);
         o.FollowSmooth = S("followSmooth", o.FollowSmooth);
+        o.CaptureLayered = B("captureLayered", false);
         o.Countdown = B("countdown", true);
         o.FocusIcons = B("focusIcons", true);
         o.FocusNotifications = B("focusNotifications", true);

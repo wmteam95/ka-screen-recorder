@@ -96,7 +96,7 @@ public sealed class Bridge
                     UseDescriptionForTitle = true,
                     SelectedPath = So("current") ?? "",
                 };
-                return dlg.ShowDialog() == WinForms.DialogResult.OK ? new { path = dlg.SelectedPath } : new { path = (string?)null };
+                return new { path = dlg.ShowDialog() == WinForms.DialogResult.OK ? dlg.SelectedPath : null };
             }
 
             case "diskSpace":
