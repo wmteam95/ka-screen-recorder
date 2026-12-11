@@ -43,11 +43,12 @@ export const PROJECTS = {
     { abbr: 'SA', title: 'SunAI.uz', desc: 'Quyosh stansiyalari samaradorligini hududlar bo\'yicha hisoblash', color: '#CA8A04', links: [site('https://sunai.uz/')] },
   ],
   apps: [
+    { abbr: 'VM', title: 'Barcha dasturlar', desc: "Valijon Maxmudovning barcha Windows va Android dasturlari", color: '#0B0D12', links: [{ label: 'Sahifa', url: 'https://wmteam95.github.io' }] },
     { abbr: 'KA', title: 'KA Klaviatura', desc: "O'zbekcha tez yozish trenajori · Windows", color: '#3E5BD8', links: [gh('ka-klaviatura')] },
     { abbr: 'SR', title: 'KA Screen Recorder', desc: "Dars videolari uchun ekran yozish dasturi · Windows", color: '#E5484D', links: [gh('ka-screen-recorder')] },
     { abbr: 'DM', title: 'DM SQL', desc: 'SQL kursi va ichki SQL Server muhiti · Windows', color: '#0F766E', links: [gh('data-maxmudov-sql')] },
+    { abbr: 'SI', title: 'Solar Installer', desc: "QFES o'rnatuvchilar uchun kalkulyator va qo'llanma · Android", color: '#CA8A04', links: [gh('solar-installer-releases')] },
     { abbr: 'PO', title: 'Pro OS', desc: "Odatlar, rejalar, xarajatlar va kitoblar uchun · Android", color: '#111827', links: [gh('pro-os')] },
     { abbr: 'KS', title: 'KS Students', desc: "Kurs o'quvchilari va to'lovlarni yuritish · Android", color: '#0891B2', links: [gh('kurs-oquvchilar')] },
-    { abbr: 'GY', title: 'Gym', desc: "Oflayn mashg'ulot kundaligi · Android", color: '#DC2626', links: [gh('gym')] },
   ],
 };
