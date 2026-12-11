@@ -1,4 +1,4 @@
-## KA Screen Recorder — birinchi versiya
+## KA Screen Recorder 1.0.1 — birinchi ommaviy versiya
 
 - Ekranni yozish: butun ekran, hudud, oyna, sichqonchaga ergashish
 - Vertikal 9:16 (Shorts/Reels) rejimi
@@ -10,3 +10,5 @@
 - Dastur ichidan yangilanish
 
 O'rnatish: quyidagi `KA-Screen-Recorder-Setup-*.exe` faylini yuklab oling va ishga tushiring.
+
+**1.0.0 dan farqi:** shaffof oynalarni yozib olish ixtiyoriy qilindi (Sozlamalar → Video). Ayrim kompyuterlarda yozish paytida kursor miltillab turardi.
