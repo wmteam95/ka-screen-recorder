@@ -1,0 +1,10 @@
+node_modules/
+ui/dist/
+bin/
+obj/
+publish/
+prereq/
+media/
+out/
+*.user
+.vs/

@@ -1,0 +1,333 @@
+{
+  "groups": {
+    "channels": [
+      {
+        "abbr": "KA",
+        "title": "Kompyuter Akademiyasi",
+        "desc": "Kompyuter savodxonligini oshirishga yo'naltirilgan asosiy loyiha",
+        "color": "#3E5BD8",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/Kompyuter_Akademiyasi"
+          },
+          {
+            "label": "YouTube",
+            "url": "https://www.youtube.com/channel/UC_9lnaTDpVTRtqDblskeUbA"
+          }
+        ]
+      },
+      {
+        "abbr": "DM",
+        "title": "Data Maxmudov",
+        "desc": "Data bilan bog'liq kasblarni birgalikda o'rganamiz",
+        "color": "#7C3AED",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/data_maxmudov"
+          },
+          {
+            "label": "YouTube",
+            "url": "https://www.youtube.com/@data_Maxmudov"
+          }
+        ]
+      },
+      {
+        "abbr": "MM",
+        "title": "Muhandislar Maktabi",
+        "desc": "Muhandislik kasblariga oid ko'nikmalar",
+        "color": "#0369A1",
+        "links": [
+          {
+            "label": "YouTube",
+            "url": "https://youtube.com/channel/UC5hqh0PCO4cmHNjXy1ATmJA"
+          }
+        ]
+      },
+      {
+        "abbr": "MT",
+        "title": "Maxmudovning Tajribasi",
+        "desc": "Ish va o'qish davomida orttirilgan tajribalar blogi",
+        "color": "#475569",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/Maxmudovning_tajribasi"
+          }
+        ]
+      },
+      {
+        "abbr": "OB",
+        "title": "OfisDarsBot",
+        "desc": "Ofis xodimlari uchun videodarslar, dastur va qo'llanmalar",
+        "color": "#B45309",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/OfisDarsBot"
+          }
+        ]
+      },
+      {
+        "abbr": "EB",
+        "title": "ExcelDarsBot",
+        "desc": "Excel'ni o'rganish uchun barcha ma'lumotlar",
+        "color": "#15803D",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/ExcelDarsBot"
+          }
+        ]
+      },
+      {
+        "abbr": "IB",
+        "title": "UzIELTSbot",
+        "desc": "IELTS sertifikatiga tayyorlanuvchilar uchun",
+        "color": "#BE185D",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/UzIELTSbot"
+          }
+        ]
+      },
+      {
+        "abbr": "AC",
+        "title": "UzAutoCADbot",
+        "desc": "AutoCAD'ni mustaqil o'rganish uchun",
+        "color": "#B91C1C",
+        "links": [
+          {
+            "label": "Telegram",
+            "url": "https://t.me/uzautocadbot"
+          }
+        ]
+      }
+    ],
+    "sites": [
+      {
+        "abbr": "uM",
+        "title": "umaxmudov.uz",
+        "desc": "Muallifning shaxsiy sayti: kurslar, maqolalar va loyihalar",
+        "color": "#374151",
+        "links": [
+          {
+            "label": "Sayt",
+            "url": "https://umaxmudov.uz"
+          }
+        ]
+      },
+      {
+        "abbr": "KS",
+        "title": "Kompyuter Savodxonligi kursi",
+        "desc": "Amaliy videodarslar asosidagi tizimli kurs",
+        "color": "#2563EB",
+        "links": [
+          {
+            "label": "Sayt",
+            "url": "https://www.kompyuter-savodxonligi.uz/"
+          },
+          {
+            "label": "Telegram",
+            "url": "https://t.me/ks_kursi"
+          }
+        ]
+      },
+      {
+        "abbr": "SA",
+        "title": "SunAI.uz",
+        "desc": "Quyosh stansiyalari samaradorligini hududlar bo'yicha hisoblash",
+        "color": "#CA8A04",
+        "links": [
+          {
+            "label": "Sayt",
+            "url": "https://sunai.uz/"
+          }
+        ]
+      }
+    ],
+    "apps": [
+      {
+        "abbr": "KA",
+        "title": "KA Klaviatura",
+        "desc": "O'zbekcha tez yozish trenajori · Windows",
+        "color": "#3E5BD8",
+        "links": [
+          {
+            "label": "GitHub",
+            "url": "https://github.com/wmteam95/ka-klaviatura"
+          }
+        ]
+      },
+      {
+        "abbr": "SR",
+        "title": "KA Screen Recorder",
+        "desc": "Dars videolari uchun ekran yozish dasturi · Windows",
+        "color": "#E5484D",
+        "links": [
+          {
+            "label": "GitHub",
+            "url": "https://github.com/wmteam95/ka-screen-recorder"
+          }
+        ]
+      },
+      {
+        "abbr": "DM",
+        "title": "DM SQL",
+        "desc": "SQL kursi va ichki SQL Server muhiti · Windows",
+        "color": "#0F766E",
+        "links": [
+          {
+            "label": "GitHub",
+            "url": "https://github.com/wmteam95/data-maxmudov-sql"
+          }
+        ]
+      },
+      {
+        "abbr": "PO",
+        "title": "Pro OS",
+        "desc": "Odatlar, rejalar, xarajatlar va kitoblar uchun · Android",
+        "color": "#111827",
+        "links": [
+          {
+            "label": "GitHub",
+            "url": "https://github.com/wmteam95/pro-os"
+          }
+        ]
+      },
+      {
+        "abbr": "KS",
+        "title": "KS Students",
+        "desc": "Kurs o'quvchilari va to'lovlarni yuritish · Android",
+        "color": "#0891B2",
+        "links": [
+          {
+            "label": "GitHub",
+            "url": "https://github.com/wmteam95/kurs-oquvchilar"
+          }
+        ]
+      },
+      {
+        "abbr": "GY",
+        "title": "Gym",
+        "desc": "Oflayn mashg'ulot kundaligi · Android",
+        "color": "#DC2626",
+        "links": [
+          {
+            "label": "GitHub",
+            "url": "https://github.com/wmteam95/gym"
+          }
+        ]
+      }
+    ]
+  },
+  "projects": [
+    {
+      "abbr": "KA",
+      "title": "Kompyuter Akademiyasi",
+      "desc": "Kompyuter savodxonligini oshirishga yo'naltirilgan asosiy loyiha",
+      "url": "https://t.me/Kompyuter_Akademiyasi",
+      "color": "#3E5BD8"
+    },
+    {
+      "abbr": "DM",
+      "title": "Data Maxmudov",
+      "desc": "Data bilan bog'liq kasblarni birgalikda o'rganamiz",
+      "url": "https://t.me/data_maxmudov",
+      "color": "#7C3AED"
+    },
+    {
+      "abbr": "MM",
+      "title": "Muhandislar Maktabi",
+      "desc": "Muhandislik kasblariga oid ko'nikmalar",
+      "url": "https://youtube.com/channel/UC5hqh0PCO4cmHNjXy1ATmJA",
+      "color": "#0369A1"
+    },
+    {
+      "abbr": "MT",
+      "title": "Maxmudovning Tajribasi",
+      "desc": "Ish va o'qish davomida orttirilgan tajribalar blogi",
+      "url": "https://t.me/Maxmudovning_tajribasi",
+      "color": "#475569"
+    },
+    {
+      "abbr": "OB",
+      "title": "OfisDarsBot",
+      "desc": "Ofis xodimlari uchun videodarslar, dastur va qo'llanmalar",
+      "url": "https://t.me/OfisDarsBot",
+      "color": "#B45309"
+    },
+    {
+      "abbr": "EB",
+      "title": "ExcelDarsBot",
+      "desc": "Excel'ni o'rganish uchun barcha ma'lumotlar",
+      "url": "https://t.me/ExcelDarsBot",
+      "color": "#15803D"
+    },
+    {
+      "abbr": "IB",
+      "title": "UzIELTSbot",
+      "desc": "IELTS sertifikatiga tayyorlanuvchilar uchun",
+      "url": "https://t.me/UzIELTSbot",
+      "color": "#BE185D"
+    },
+    {
+      "abbr": "AC",
+      "title": "UzAutoCADbot",
+      "desc": "AutoCAD'ni mustaqil o'rganish uchun",
+      "url": "https://t.me/uzautocadbot",
+      "color": "#B91C1C"
+    },
+    {
+      "abbr": "uM",
+      "title": "umaxmudov.uz",
+      "desc": "Muallifning shaxsiy sayti: kurslar, maqolalar va loyihalar",
+      "url": "https://umaxmudov.uz",
+      "color": "#374151"
+    },
+    {
+      "abbr": "KS",
+      "title": "Kompyuter Savodxonligi kursi",
+      "desc": "Amaliy videodarslar asosidagi tizimli kurs",
+      "url": "https://www.kompyuter-savodxonligi.uz/",
+      "color": "#2563EB"
+    },
+    {
+      "abbr": "SA",
+      "title": "SunAI.uz",
+      "desc": "Quyosh stansiyalari samaradorligini hududlar bo'yicha hisoblash",
+      "url": "https://sunai.uz/",
+      "color": "#CA8A04"
+    },
+    {
+      "abbr": "DM",
+      "title": "DM SQL",
+      "desc": "SQL kursi va ichki SQL Server muhiti · Windows",
+      "url": "https://github.com/wmteam95/data-maxmudov-sql",
+      "color": "#0F766E"
+    },
+    {
+      "abbr": "PO",
+      "title": "Pro OS",
+      "desc": "Odatlar, rejalar, xarajatlar va kitoblar uchun · Android",
+      "url": "https://github.com/wmteam95/pro-os",
+      "color": "#111827"
+    },
+    {
+      "abbr": "KS",
+      "title": "KS Students",
+      "desc": "Kurs o'quvchilari va to'lovlarni yuritish · Android",
+      "url": "https://github.com/wmteam95/kurs-oquvchilar",
+      "color": "#0891B2"
+    },
+    {
+      "abbr": "GY",
+      "title": "Gym",
+      "desc": "Oflayn mashg'ulot kundaligi · Android",
+      "url": "https://github.com/wmteam95/gym",
+      "color": "#DC2626"
+    }
+  ]
+}
