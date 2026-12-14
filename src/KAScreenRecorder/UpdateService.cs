@@ -79,28 +79,53 @@ public static class UpdateService
 
         var dir = Path.Combine(Path.GetTempPath(), "KAScreenRecorder-update");
         Directory.CreateDirectory(dir);
-        var safe = string.Concat(version.Split(Path.GetInvalidFileNameChars()));
-        var file = Path.Combine(dir, $"KA-Screen-Recorder-Setup-{safe}.exe");
-        var tmp = file + ".part";
-        using (var resp = await Http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead))
-        {
-            resp.EnsureSuccessStatusCode();
-            await using var fs = File.Create(tmp);
-            await resp.Content.CopyToAsync(fs);
-        }
-        File.Move(tmp, file, true);
-        Log.Write($"Update downloaded: {file}");
+        // Eski installerlarni tozalaymiz (band bo'lsa — tegmaymiz)
+        foreach (var old in Directory.GetFiles(dir))
+            try { File.Delete(old); } catch { /* antivirus tekshirayotgan yoki ishlab turgan bo'lishi mumkin */ }
 
+        // Har safar yangi nom: oldingi urinishdan qolgan, band fayl xalaqit bermaydi
+        var safe = string.Concat(version.Split(Path.GetInvalidFileNameChars()));
+        var file = Path.Combine(dir, $"KA-Screen-Recorder-Setup-{safe}-{DateTime.Now:HHmmss}.exe");
         try
         {
-            Process.Start(new ProcessStartInfo(file, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS")
-            {
-                UseShellExecute = true,
-            });
+            using var resp = await Http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead);
+            resp.EnsureSuccessStatusCode();
+            await using var fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            await resp.Content.CopyToAsync(fs);
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (Exception ex)
         {
-            throw new Exception("O'rnatish bekor qilindi (administrator ruxsati berilmadi).");
+            Log.Write("Update download failed: " + ex);
+            throw new Exception("Yangi versiyani yuklab bo'lmadi: internet aloqasini tekshiring yoki birozdan keyin qayta urinib ko'ring.");
+        }
+        Log.Write($"Update downloaded: {file}");
+
+        // Antivirus yangi faylni bir necha soniya tekshirishi mumkin — shu vaqtda qayta urinamiz
+        Exception? last = null;
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(file, "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS") { UseShellExecute = true });
+                last = null;
+                break;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                throw new Exception("O'rnatish bekor qilindi (administrator ruxsati berilmadi).");
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                Log.Write($"Update start attempt {attempt + 1} failed: {ex.Message}");
+                await Task.Delay(1500);
+            }
+        }
+        if (last != null)
+        {
+            // Oxirgi chora: installerni Explorer'da ko'rsatamiz, foydalanuvchi o'zi ishga tushiradi
+            try { Process.Start("explorer.exe", $"/select,\"{file}\""); } catch { /* */ }
+            throw new Exception("Installerni avtomatik ishga tushirib bo'lmadi (antivirus to'sgan bo'lishi mumkin). Ochilgan papkadagi faylni o'zingiz ishga tushiring.");
         }
 
         await Task.Delay(800);

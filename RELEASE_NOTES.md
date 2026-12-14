@@ -1,21 +1,14 @@
-## KA Screen Recorder 1.1.0 — yengil, tez va chiroyli effektlar
+## KA Screen Recorder 1.1.1
 
-**Installer hajmi: 5,9 MB (oldingi versiya 1.0.1 — 96,7 MB, 16 barobar kichik).**
-FFmpeg faqat kerakli qismlar bilan qayta yig'ildi, .NET esa installer ichiga qo'shilmaydi: kompyuterda bo'lmasa, o'rnatish paytida bir marta yuklab olinadi (~55 MB, internet kerak).
+**Installer hajmi: ~5,9 MB (1.1.0 bilan bir xil).**
 
-### Kuchsiz kompyuterlar uchun
-- Ekran endi **videokarta orqali** olinadi (DXGI). Muammo bo'lsa, avtomatik ravishda eski usulga o'tadi
-- Ekran o'zgarmasa, kadr qayta olinmaydi. Dars videolarida kompyuter yuki ancha kamayadi
-- Ortiqcha nusxalar olib tashlandi, o'lcham o'zgartirish tezlashtirildi
-- Intel va boshqa videokartalar uchun Windows'ning o'z kodlovchisi (Media Foundation) qo'shildi
-- **Sozlamalar → Tezlik**: tezlik sinovi va kompyuteringizga mos sozlama tavsiyasi
-- Kompyuter ulgurmasa, yozuvdan keyin ogohlantirish chiqadi
+- **Tuzatildi:** dastur ichidan yangilashda "Access to the path is denied" xatosi chiqib, yangilanish o'rnatilmay qolardi. Endi installer har safar yangi nom bilan yuklanadi. Antivirus faylni tekshirayotgan bo'lsa, dastur kutib, qayta urinadi. Shunda ham ishga tushmasa, installer joylashgan papka ochiladi.
+- Xato xabarlari o'zbek tilida chiqadi.
 
-### Sichqoncha effektlari (Bandicam andozasida)
-- 4 uslub: yumshoq yorug'lik, halqa, spotlight, nuqta
-- Rang, o'lcham, shaffoflik sozlanadi. Chap va o'ng bosish uchun alohida rang (standart: qizil va ko'k)
-- Ikki qavat to'lqinli bosish effekti, sudrash paytida "ushlab turish" belgisi
-- Kursor o'lchami: 100–200%
-- **Sozlamalar → Sichqoncha** sahifasida jonli namuna
+### 1.1.0 dagi yangiliklar
+- Installer 96,7 MB dan 5,9 MB ga kichraydi (.NET kerak bo'lsa, o'rnatish paytida bir marta yuklab olinadi)
+- Ekran videokarta orqali olinadi (DXGI), ekran o'zgarmasa kadr qayta ishlanmaydi — kuchsiz kompyuterlarda ham yengil ishlaydi
+- Sozlamalar → Tezlik: tezlik sinovi va mos sozlama tavsiyasi
+- Sozlamalar → Sichqoncha: yumshoq yorug'lik, halqa, spotlight, nuqta; chap/o'ng bosish to'lqinlari, sudrash belgisi, kursor o'lchami
 
 Sozlamalar, profillar va yozuvlar ro'yxati yangilanishda saqlanib qoladi.
