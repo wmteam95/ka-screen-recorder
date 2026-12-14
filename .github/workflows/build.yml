@@ -2,7 +2,7 @@ name: Build Windows installer
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'dev/**']
     tags: ['v*']
   workflow_dispatch:
 
@@ -10,7 +10,30 @@ permissions:
   contents: write
 
 jobs:
+  ffmpeg:
+    # Ixcham FFmpeg (faqat kerakli qismlar) — Linux'da mingw bilan yig'iladi va keshlanadi
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kesh
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: out/ffmpeg.exe
+          key: ffmpeg-slim-${{ hashFiles('tools/build-ffmpeg.sh') }}
+      - name: Kerakli paketlar
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 nasm pkg-config
+      - name: FFmpeg yig'ish
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash tools/build-ffmpeg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-slim
+          path: out/ffmpeg.exe
+
   build:
+    needs: ffmpeg
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,27 +51,24 @@ jobs:
           "release=$($release.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           Write-Host "Version: $v  release: $release"
 
-      - name: FFmpeg yuklab olish
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-slim
+          path: tools/ffmpeg
+
+      - name: FFmpeg tekshiruvi
         shell: pwsh
         run: |
-          # BtbN yig'masi: barqaror (release) tarmog'ining GPL statik versiyasi, bo'lmasa master
-          $h = @{ Authorization = "Bearer ${{ secrets.GITHUB_TOKEN }}"; "User-Agent" = "ka-screen-recorder-ci" }
-          $rel = Invoke-RestMethod "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest" -Headers $h
-          $asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-n[\d.]+-latest-win64-gpl-[\d.]+\.zip$' } | Sort-Object name -Descending | Select-Object -First 1
-          if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -eq 'ffmpeg-master-latest-win64-gpl.zip' } | Select-Object -First 1 }
-          if (-not $asset) { throw "FFmpeg yig'masi topilmadi" }
-          Write-Host "FFmpeg: $($asset.name)"
-          Invoke-WebRequest $asset.browser_download_url -OutFile ffmpeg.zip
-          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-tmp
-          New-Item -ItemType Directory -Force tools\ffmpeg | Out-Null
-          $exe = Get-ChildItem ffmpeg-tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1
-          Copy-Item $exe.FullName tools\ffmpeg\ffmpeg.exe
-          & tools\ffmpeg\ffmpeg.exe -hide_banner -version | Select-Object -First 1
-          # kerakli filtr va kodlovchilar borligini tekshirish
-          $f = (& tools\ffmpeg\ffmpeg.exe -hide_banner -filters) -join "`n"
-          if ($f -notmatch "afftdn") { throw "afftdn filtri topilmadi" }
-          $e = (& tools\ffmpeg\ffmpeg.exe -hide_banner -encoders) -join "`n"
-          if ($e -notmatch "libx264") { throw "libx264 topilmadi" }
+          $exe = "tools\ffmpeg\ffmpeg.exe"
+          Write-Host ("ffmpeg.exe: {0:N1} MB" -f ((Get-Item $exe).Length / 1MB))
+          & $exe -hide_banner -version | Select-Object -First 1
+          $f = (& $exe -hide_banner -filters) -join "`n"
+          foreach ($x in "afftdn","amix","scale","pad","aresample") { if ($f -notmatch $x) { throw "$x filtri topilmadi" } }
+          $e = (& $exe -hide_banner -encoders) -join "`n"
+          foreach ($x in "libx264","h264_nvenc","h264_amf","h264_mf","aac") { if ($e -notmatch $x) { throw "$x topilmadi" } }
+          # .NET havolasi ishlayotganini tekshiramiz (installer shu manzildan yuklaydi)
+          $r = Invoke-WebRequest "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe" -Method Head -MaximumRedirection 5
+          Write-Host ".NET runtime havolasi: $($r.StatusCode) $($r.Headers['Content-Length'])"
 
       - uses: actions/setup-node@v4
         with:
@@ -89,8 +109,12 @@ jobs:
           name: KA-Screen-Recorder-Setup-${{ steps.ver.outputs.version }}
           path: out/*.exe
 
+      - name: Installer hajmi
+        shell: pwsh
+        run: Get-ChildItem out\*.exe | ForEach-Object { Write-Host ("{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
+
       - name: GitHub Release
-        if: steps.ver.outputs.release == 'true'
+        if: steps.ver.outputs.release == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}

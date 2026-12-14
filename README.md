@@ -12,14 +12,15 @@ Dasturlar bo'yicha video dars yozayotganda bosilgan tugmalar kombinatsiyasi (`Ct
 - **Vertikal 9:16** rejim: Shorts, Reels va TikTok uchun 1080×1920 video
 - **Ovoz:** mikrofon va kompyuter ovozi birga yoziladi, mikrofondagi **shovqin kamaytiriladi**
 - **Hotkey overlay:** `Ctrl/Alt/Win + tugma` kombinatsiyalari video pastida chiqadi va alohida **.srt** faylga ham yoziladi. Oddiy matn, jumladan parollar, ko'rsatilmaydi
-- **Sichqoncha:** bosish effekti (chap tugma sariq, o'ng tugma ko'k), kursor halqasi yoki spotlight
+- **Sichqoncha:** yumshoq yorug'lik, halqa, spotlight yoki nuqta; chap va o'ng bosish uchun alohida rangli to'lqin, sudrash belgisi, kursorni kattalashtirish
 - **3-2-1 sanoq**, **pauza**, **marker** (xato yoki muhim joyni belgilash, keyin `_markerlar.txt` faylga yoziladi)
 - **Fokus rejimi:** yozish vaqtida ish stoli ikonkalari va Windows bildirishnomalari yashiriladi
 - **Profillar:** "Excel darsi", "YouTube Shorts" kabi tayyor sozlamalar to'plami
 - **Fayl nomi shabloni:** `{loyiha}_{nn}_{sana}` → `Excel-darsi_07_11-12-2026.mp4`
 - **Yozuvlar ro'yxati:** videoni ochish, papkada ko'rsatish, nomini o'zgartirish, o'chirish
 - **Xavfsiz yozish:** tok o'chsa yoki dastur yopilib qolsa ham video saqlanib qoladi
-- Videokarta bo'lsa, u avtomatik ishlatiladi (NVIDIA, Intel, AMD)
+- **Yengil ishlaydi:** ekran videokarta orqali olinadi, o'zgarmagan kadrlar qayta ishlanmaydi, kodlash videokartada (NVIDIA, AMD, Intel)
+- **Tezlik sinovi:** kompyuteringizga mos sozlamani o'zi tavsiya qiladi
 - Dastur ichidan yangilanish
 
 | Yozuvlar | Fayl nomi | Effektlar |
@@ -30,7 +31,7 @@ Dasturlar bo'yicha video dars yozayotganda bosilgan tugmalar kombinatsiyasi (`Ct
 
 1. [Releases](https://github.com/wmteam95/ka-screen-recorder/releases/latest) sahifasidan `KA-Screen-Recorder-Setup-x.y.z.exe` faylini yuklab oling.
 2. Faylni ishga tushiring. Windows "SmartScreen" ogohlantirishini chiqarsa, **"Подробнее" / "More info" → "Выполнить в любом случае" / "Run anyway"** tugmasini bosing. Dastur imzolanmagani uchun bu ogohlantirish chiqadi, bu normal holat.
-3. Talablar: Windows 10 (2004 va undan yangi) yoki Windows 11, 64-bit.
+3. Talablar: Windows 10 (2004 va undan yangi) yoki Windows 11, 64-bit. Kompyuterda Microsoft .NET 10 bo'lmasa, installer uni o'zi yuklab o'rnatadi (bir marta, internet kerak).
 
 ## Standart tugmalar
 
@@ -56,11 +57,11 @@ Tugmalarni **Sozlamalar → Hotkey'lar** bo'limida o'zgartirish mumkin. Oddiy F8
 
 ## Texnologiyalar
 
-C# (.NET 10, WPF + WebView2), [FFmpeg](https://ffmpeg.org) (video kodlash), [NAudio](https://github.com/naudio/NAudio) (ovoz yozish). Installer GitHub Actions'da Inno Setup yordamida yig'iladi.
+C# (.NET 10, WPF + WebView2), DXGI Desktop Duplication ([Vortice](https://github.com/amerkoleci/Vortice.Windows)), [FFmpeg](https://ffmpeg.org) (video kodlash — faqat kerakli qismlar bilan yig'ilgan, `tools/build-ffmpeg.sh`), [NAudio](https://github.com/naudio/NAudio) (ovoz yozish). Installer GitHub Actions'da Inno Setup yordamida yig'iladi.
 
 ## Litsenziya
 
-[GPL-3.0](LICENSE). Dastur ichida FFmpeg'ning GPL yig'masi ishlatiladi.
+[GPL-3.0](LICENSE). Dastur ichida FFmpeg (x264 bilan, GPL) ishlatiladi; uni yig'ish skripti `tools/build-ffmpeg.sh` da.
 
 ---
 

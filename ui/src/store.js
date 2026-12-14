@@ -12,7 +12,11 @@ const DEFAULTS = {
     micEnabled: true, micDevice: '', micVolume: 100, noise: 2, sysEnabled: true, sysDevice: '', sysVolume: 80,
     // effektlar
     showKeys: true, keysAll: false, keyPos: 'bottom-center', keySize: 'm', keyMs: 1500, saveSrt: true,
-    clickEffect: true, cursorOn: true, cursorMode: 'ring', showCursor: true, followSmooth: 'mid', captureLayered: false,
+    clickEffect: true, cursorOn: true, showCursor: true, followSmooth: 'mid', captureLayered: false,
+    // sichqoncha (v1.1)
+    mouseStyle: 'glow', hlColor: '#F5B400', hlSize: 64, hlOpacity: 45, leftColor: '#E5484D', rightColor: '#3B82F6', holdEffect: true, cursorScale: 125,
+    // tezlik (v1.1)
+    captureMethod: 'auto', scaleQuality: 'fast', lastSpeedTest: null,
     countdown: true, focusMode: true, focusIcons: true, focusNotifications: true, markers: true,
     // umumiy
     folder: '', hideWindow: true, autoUpdate: true, lastUpdateCheck: null,
@@ -21,15 +25,15 @@ const DEFAULTS = {
     hotkeys: { ...DEFAULT_HOTKEYS },
   },
   profiles: [
-    { id: 'excel', name: 'Excel darsi', s: { mode: 'full', vertical: false, outHeight: 1080, fps: 30, showKeys: true, clickEffect: true, cursorOn: true, cursorMode: 'ring', countdown: true, focusMode: true, markers: true, project: 'Excel-darsi' } },
-    { id: 'shorts', name: 'YouTube Shorts', s: { mode: 'follow', vertical: true, followHeight: 720, fps: 30, showKeys: true, clickEffect: true, cursorOn: true, cursorMode: 'ring', countdown: true, focusMode: true, markers: false, project: 'Shorts' } },
+    { id: 'excel', name: 'Excel darsi', s: { mode: 'full', vertical: false, outHeight: 1080, fps: 30, showKeys: true, clickEffect: true, cursorOn: true, mouseStyle: 'glow', countdown: true, focusMode: true, markers: true, project: 'Excel-darsi' } },
+    { id: 'shorts', name: 'YouTube Shorts', s: { mode: 'follow', vertical: true, followHeight: 720, fps: 30, showKeys: true, clickEffect: true, cursorOn: true, mouseStyle: 'glow', countdown: true, focusMode: true, markers: false, project: 'Shorts' } },
     { id: 'plain', name: 'Oddiy yozuv', s: { mode: 'full', vertical: false, outHeight: 1080, fps: 30, showKeys: false, clickEffect: false, cursorOn: false, countdown: false, focusMode: false, markers: true, project: 'Yozuv' } },
   ],
   activeProfile: 'excel',
 };
 
 /** Profilga kiradigan sozlamalar */
-export const PROFILE_KEYS = ['mode', 'vertical', 'outHeight', 'followHeight', 'fps', 'quality', 'micEnabled', 'sysEnabled', 'showKeys', 'clickEffect', 'cursorOn', 'cursorMode', 'countdown', 'focusMode', 'markers', 'project', 'template'];
+export const PROFILE_KEYS = ['mode', 'vertical', 'outHeight', 'followHeight', 'fps', 'quality', 'micEnabled', 'sysEnabled', 'showKeys', 'clickEffect', 'cursorOn', 'mouseStyle', 'countdown', 'focusMode', 'markers', 'project', 'template'];
 
 export const state = structuredClone(DEFAULTS);
 
@@ -44,9 +48,25 @@ function merge(target, src) {
 export async function load() {
   try {
     const raw = await call('loadData');
-    if (raw) { merge(state, JSON.parse(raw)); return true; }
+    if (raw) { merge(state, migrate(JSON.parse(raw))); return true; }
   } catch (e) { console.warn('loadData', e); }
   return false;
+}
+
+/** Eski versiyalardagi sozlamalarni yangisiga moslash (ma'lumot yo'qolmaydi). */
+function migrate(d) {
+  const styleOf = (m) => (m === 'spotlight' ? 'spot' : m === 'none' ? 'glow' : 'ring');
+  const fix = (o) => {
+    if (!o) return;
+    if ('cursorMode' in o) {
+      if (!('mouseStyle' in o)) o.mouseStyle = styleOf(o.cursorMode);
+      delete o.cursorMode;
+    }
+    if (o.encoder === 'qsv') o.encoder = 'mf';
+  };
+  fix(d.settings);
+  (d.profiles || []).forEach((p) => fix(p.s));
+  return d;
 }
 
 let timer = null;

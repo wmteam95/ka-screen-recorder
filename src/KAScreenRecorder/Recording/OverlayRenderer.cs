@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
 using System.Text;
@@ -14,20 +15,27 @@ public sealed class OverlayRenderer : IDisposable
     private readonly RecordOptions _o;
     private readonly float _scale;
     private readonly List<ClickPress> _clicks = new();
-    private readonly Dictionary<IntPtr, (int x, int y)> _hotspots = new();
+    private readonly Dictionary<IntPtr, (int hx, int hy, int w, int h)> _cursors = new();
     private readonly Font _keyFont;
     private readonly Font _plusFont;
+    private readonly Color _hl, _left, _right;
+    private Bitmap? _glow;
 
     // Hotkey holati
     private string[]? _keyParts;
     private TimeSpan _keyAt;
     private int _keyCount;
 
+    // Ushlab turish
+    private TimeSpan? _leftDownAt, _rightDownAt;
+    private bool _holdVisible;
+
     // .srt uchun
     private readonly List<(TimeSpan start, TimeSpan end, string text)> _srt = new();
 
     public volatile bool CursorHighlight;
-    private const int ClickMs = 450;
+    private const int ClickMs = 600;
+    private const int HoldDelayMs = 150;
 
     public OverlayRenderer(RecordOptions o, int srcHeight)
     {
@@ -36,14 +44,54 @@ public sealed class OverlayRenderer : IDisposable
         _scale = Math.Max(0.5f, srcHeight / 1080f);
         _keyFont = new Font("Segoe UI Semibold", 30f * _scale * size, FontStyle.Regular, GraphicsUnit.Pixel);
         _plusFont = new Font("Segoe UI", 26f * _scale * size, FontStyle.Bold, GraphicsUnit.Pixel);
-        CursorHighlight = o.CursorMode != "none";
+        CursorHighlight = o.MouseStyle != "none";
+        _hl = ParseColor(o.HlColor, Color.FromArgb(245, 180, 0));
+        _left = ParseColor(o.LeftColor, Color.FromArgb(229, 72, 77));
+        _right = ParseColor(o.RightColor, Color.FromArgb(59, 130, 246));
+        if (o.MouseStyle == "glow") _glow = MakeGlow();
     }
 
     public void Dispose()
     {
         _keyFont.Dispose();
         _plusFont.Dispose();
+        _glow?.Dispose();
     }
+
+    public static Color ParseColor(string hex, Color fallback)
+    {
+        try
+        {
+            hex = hex.Trim().TrimStart('#');
+            if (hex.Length != 6) return fallback;
+            var n = Convert.ToInt32(hex, 16);
+            return Color.FromArgb((n >> 16) & 255, (n >> 8) & 255, n & 255);
+        }
+        catch { return fallback; }
+    }
+
+    /// <summary>Yumshoq yorug'lik tasviri — bir marta tayyorlanadi, har kadrda faqat joylashtiriladi.</summary>
+    private Bitmap MakeGlow()
+    {
+        var d = Math.Max(8, (int)(_o.HlSize * _scale));
+        var bmp = new Bitmap(d, d, PixelFormat.Format32bppPArgb);
+        using var g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = new GraphicsPath();
+        path.AddEllipse(0, 0, d, d);
+        var a = (int)Math.Clamp(_o.HlOpacity * 2.55, 0, 255);
+        using var br = new PathGradientBrush(path)
+        {
+            CenterColor = Color.FromArgb(a, _hl),
+            SurroundColors = new[] { Color.FromArgb(0, _hl) },
+            Blend = new Blend { Factors = new[] { 0f, 0.45f, 0.85f, 1f }, Positions = new[] { 0f, 0.35f, 0.65f, 1f } },
+        };
+        g.FillEllipse(br, 0, 0, d, d);
+        return bmp;
+    }
+
+    /// <summary>Animatsiya davom etyaptimi (o'zgarmagan kadrni qayta ishlatish mumkinmi yo'qligini bilish uchun).</summary>
+    public bool IsAnimating(TimeSpan now) => _clicks.Count > 0 || _keyParts != null || _holdVisible;
 
     public void AddKey(KeyPress k)
     {
@@ -74,52 +122,85 @@ public sealed class OverlayRenderer : IDisposable
 
     public void AddClick(ClickPress c) => _clicks.Add(c);
 
-    /// <summary>GDI+ bilan chiziladigan qism: spotlight, halqa (kursor ostida).</summary>
+    /// <summary>Kursor ostidagi effekt: yumshoq yorug'lik, halqa yoki spotlight.</summary>
     public void DrawUnderCursor(Graphics g, Point cursor, bool cursorVisible)
     {
         if (!CursorHighlight || !cursorVisible) return;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        if (_o.CursorMode == "spotlight")
+        var r = _o.HlSize * _scale / 2f;
+        var op = Math.Clamp(_o.HlOpacity / 100f, 0f, 1f);
+        switch (_o.MouseStyle)
         {
-            var r = 170f * _scale;
-            using var path = new GraphicsPath { FillMode = FillMode.Alternate };
-            var clip = g.VisibleClipBounds;
-            path.AddRectangle(clip);
-            path.AddEllipse(cursor.X - r, cursor.Y - r, 2 * r, 2 * r);
-            using var b = new SolidBrush(Color.FromArgb(140, 0, 0, 0));
-            g.FillPath(b, path);
-        }
-        else
-        {
-            var r = 26f * _scale;
-            using var fill = new SolidBrush(Color.FromArgb(70, 245, 180, 0));
-            using var pen = new Pen(Color.FromArgb(200, 245, 180, 0), Math.Max(2f, 4f * _scale));
-            g.FillEllipse(fill, cursor.X - r, cursor.Y - r, 2 * r, 2 * r);
-            g.DrawEllipse(pen, cursor.X - r, cursor.Y - r, 2 * r, 2 * r);
+            case "glow":
+                if (_glow != null)
+                {
+                    g.CompositingQuality = CompositingQuality.HighSpeed;
+                    g.DrawImageUnscaled(_glow, (int)(cursor.X - _glow.Width / 2f), (int)(cursor.Y - _glow.Height / 2f));
+                }
+                break;
+            case "ring":
+            {
+                var rr = r * 0.7f;
+                using var fill = new SolidBrush(Color.FromArgb((int)(255 * op * 0.45f), _hl));
+                using var pen = new Pen(Color.FromArgb((int)(255 * Math.Min(1f, op + 0.35f)), _hl), Math.Max(2f, 3.5f * _scale));
+                g.FillEllipse(fill, cursor.X - rr, cursor.Y - rr, 2 * rr, 2 * rr);
+                g.DrawEllipse(pen, cursor.X - rr, cursor.Y - rr, 2 * rr, 2 * rr);
+                break;
+            }
+            case "spot":
+            {
+                var sr = r * 1.6f;
+                using var path = new GraphicsPath { FillMode = FillMode.Alternate };
+                path.AddRectangle(g.VisibleClipBounds);
+                path.AddEllipse(cursor.X - sr, cursor.Y - sr, 2 * sr, 2 * sr);
+                using var b = new SolidBrush(Color.FromArgb((int)(255 * (0.25f + op * 0.6f)), 0, 0, 0));
+                g.FillPath(b, path);
+                break;
+            }
         }
     }
 
-    /// <summary>Kursorni HDC ga chizadi (GDI). Ko'rinadigan bo'lsa true.</summary>
-    public bool DrawCursor(IntPtr hdc, int originX, int originY, out Point pos)
+    /// <summary>Kursorni HDC ga chizadi (GDI), kerak bo'lsa kattalashtirib. "Nuqta" uslubida kursor chizilmaydi.</summary>
+    public bool DrawCursor(IntPtr hdc, int originX, int originY, out Point pos, out IntPtr handle)
     {
         pos = default;
+        handle = IntPtr.Zero;
         var ci = new Native.CURSORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.CURSORINFO>() };
         if (!Native.GetCursorInfo(ref ci)) return false;
         pos = new Point(ci.ptScreenPos.X - originX, ci.ptScreenPos.Y - originY);
+        handle = ci.hCursor;
         if ((ci.flags & Native.CURSOR_SHOWING) == 0 || ci.hCursor == IntPtr.Zero) return false;
-        if (!_o.ShowCursor) return true;
-        if (!_hotspots.TryGetValue(ci.hCursor, out var hs))
+        if (!_o.ShowCursor || (CursorHighlight && _o.MouseStyle == "dot")) return true;
+        if (!_cursors.TryGetValue(ci.hCursor, out var c))
         {
+            c = (0, 0, 32, 32);
             if (Native.GetIconInfo(ci.hCursor, out var ii))
             {
-                hs = (ii.xHotspot, ii.yHotspot);
+                c.hx = ii.xHotspot; c.hy = ii.yHotspot;
+                if (ii.hbmColor != IntPtr.Zero && Native.GetObject(ii.hbmColor, System.Runtime.InteropServices.Marshal.SizeOf<Native.BITMAP>(), out var bc) != 0)
+                { c.w = bc.bmWidth; c.h = bc.bmHeight; }
+                else if (ii.hbmMask != IntPtr.Zero && Native.GetObject(ii.hbmMask, System.Runtime.InteropServices.Marshal.SizeOf<Native.BITMAP>(), out var bm) != 0)
+                { c.w = bm.bmWidth; c.h = bm.bmHeight / 2; }
                 if (ii.hbmMask != IntPtr.Zero) Native.DeleteObject(ii.hbmMask);
                 if (ii.hbmColor != IntPtr.Zero) Native.DeleteObject(ii.hbmColor);
             }
-            _hotspots[ci.hCursor] = hs;
+            _cursors[ci.hCursor] = c;
         }
-        Native.DrawIconEx(hdc, pos.X - hs.x, pos.Y - hs.y, ci.hCursor, 0, 0, 0, IntPtr.Zero, Native.DI_NORMAL);
+        var s = _o.CursorScale / 100f;
+        if (Math.Abs(s - 1f) < 0.01f)
+            Native.DrawIconEx(hdc, pos.X - c.hx, pos.Y - c.hy, ci.hCursor, 0, 0, 0, IntPtr.Zero, Native.DI_NORMAL);
+        else
+            Native.DrawIconEx(hdc, pos.X - (int)(c.hx * s), pos.Y - (int)(c.hy * s), ci.hCursor, (int)(c.w * s), (int)(c.h * s), 0, IntPtr.Zero, Native.DI_NORMAL);
         return true;
+    }
+
+    /// <summary>Tugmalar bosib turilganini tekshiradi (sudrash belgisi uchun).</summary>
+    public void UpdateButtons(TimeSpan now)
+    {
+        bool l = (Native.GetAsyncKeyState(0x01) & 0x8000) != 0;
+        bool r = (Native.GetAsyncKeyState(0x02) & 0x8000) != 0;
+        _leftDownAt = l ? _leftDownAt ?? now : null;
+        _rightDownAt = r ? _rightDownAt ?? now : null;
     }
 
     /// <summary>Kursor ustidan chiziladigan qism: bosish to'lqinlari va hotkey.</summary>
@@ -128,21 +209,55 @@ public sealed class OverlayRenderer : IDisposable
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        // Bosish effekti
+        // Bosish effekti: ikki qavat to'lqin
         for (var i = _clicks.Count - 1; i >= 0; i--)
         {
             var c = _clicks[i];
             var age = (now - c.At).TotalMilliseconds;
             if (age > ClickMs || age < -50) { _clicks.RemoveAt(i); continue; }
-            var t = (float)Math.Clamp(age / ClickMs, 0, 1);
-            var r = (12f + 26f * t) * _scale;
-            var alpha = (int)(230 * (1 - t));
-            var col = c.Right ? Color.FromArgb(59, 130, 246) : Color.FromArgb(245, 180, 0);
+            var k = (float)Math.Clamp(age / ClickMs, 0, 1);
+            var col = c.Right ? _right : _left;
             float x = c.X - originX, y = c.Y - originY;
-            using var fill = new SolidBrush(Color.FromArgb(alpha / 3, col));
-            using var pen = new Pen(Color.FromArgb(alpha, col), Math.Max(2f, 3.5f * _scale));
-            g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
-            g.DrawEllipse(pen, x - r, y - r, 2 * r, 2 * r);
+            foreach (var delay in new[] { 0f, 0.25f })
+            {
+                var kk = Math.Clamp((k - delay) / (1 - delay), 0f, 1f);
+                if (kk <= 0) continue;
+                var r = (8f + 30f * kk) * _scale;
+                using var pen = new Pen(Color.FromArgb((int)(230 * (1 - kk)), col), Math.Max(2f, 3f * _scale));
+                if (delay == 0f)
+                {
+                    using var fill = new SolidBrush(Color.FromArgb((int)(46 * (1 - kk)), col));
+                    g.FillEllipse(fill, x - r, y - r, 2 * r, 2 * r);
+                }
+                g.DrawEllipse(pen, x - r, y - r, 2 * r, 2 * r);
+            }
+        }
+
+        // Ushlab turish (sudrash) belgisi va "Nuqta" uslubi
+        Native.GetCursorPos(out var cp);
+        float cx = cp.X - originX, cy = cp.Y - originY;
+        _holdVisible = false;
+        if (_o.HoldEffect)
+        {
+            var held = _leftDownAt.HasValue && (now - _leftDownAt.Value).TotalMilliseconds > HoldDelayMs ? _left
+                     : _rightDownAt.HasValue && (now - _rightDownAt.Value).TotalMilliseconds > HoldDelayMs ? _right : (Color?)null;
+            if (held.HasValue)
+            {
+                _holdVisible = true;
+                var r = 15f * _scale;
+                using var fill = new SolidBrush(Color.FromArgb(90, held.Value));
+                using var pen = new Pen(Color.FromArgb(240, held.Value), Math.Max(2f, 3f * _scale));
+                g.FillEllipse(fill, cx - r, cy - r, 2 * r, 2 * r);
+                g.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r);
+            }
+        }
+        if (CursorHighlight && _o.MouseStyle == "dot")
+        {
+            var r = 9f * _scale * _o.CursorScale / 100f;
+            using var fill = new SolidBrush(_hl);
+            using var pen = new Pen(Color.White, Math.Max(1.5f, 2f * _scale));
+            g.FillEllipse(fill, cx - r, cy - r, 2 * r, 2 * r);
+            g.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r);
         }
 
         // Hotkey

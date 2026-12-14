@@ -57,6 +57,13 @@ async function mock(cmd, args) {
     case 'checkUpdate': return { current: '1.0.0', latest: '1.0.0', hasUpdate: false };
     case 'openExternal': window.open(args.url, '_blank'); return true;
     case 'start': setTimeout(() => fire('recorded', { ok: true, path: 'C:\\v\\Test.mp4', duration: 12, size: 5e6, markers: 1, warnings: [] }), 1500); return { started: true };
+    case 'speedTest': {
+      for (let i = 0; i <= 4; i++) { fire('speedProgress', { pct: i * 25, text: 'Sinov…' }); await new Promise((r) => setTimeout(r, 200)); }
+      return { method: 'DXGI', encoder: 'Intel / boshqa (Media Foundation)', captureMs: 4.2, rows: [
+        { name: '1080p · 60 fps', fps: 60, got: 41, verdict: 'bad' }, { name: '1080p · 30 fps', fps: 30, got: 44, verdict: 'ok' },
+        { name: '720p · 60 fps', fps: 60, got: 57, verdict: 'edge' }, { name: '720p · 30 fps', fps: 30, got: 61, verdict: 'ok' }],
+        recommend: { height: 1080, fps: 30, name: '1080p · 30 fps', ok: true, native: true } };
+    }
     case 'readText': return '1. 03:41\n2. 07:12';
     default: return true;
   }

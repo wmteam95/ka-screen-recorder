@@ -26,12 +26,20 @@ public static class SelfTest
             Log.Write("Encoder: " + enc);
 
             // 1) Butun ekran, ovozsiz
-            var r1 = await Record(new RecordOptions { Mode = "full", Folder = dir, FileName = "full", MicEnabled = false, SysEnabled = false, OutHeight = 720 }, 3);
+            var r1 = await Record(new RecordOptions { Mode = "full", Folder = dir, FileName = "full", MicEnabled = false, SysEnabled = false, OutHeight = 720, MouseStyle = "glow" }, 3);
             if (!await Check(r1, 2.0, 4.5)) return 3;
 
             // 2) Sichqonchaga ergashish, vertikal
-            var r2 = await Record(new RecordOptions { Mode = "follow", Vertical = true, FollowHeight = 720, Folder = dir, FileName = "follow", MicEnabled = false, SysEnabled = false, CursorMode = "spotlight" }, 2);
+            var r2 = await Record(new RecordOptions { Mode = "follow", Vertical = true, FollowHeight = 720, Folder = dir, FileName = "follow", MicEnabled = false, SysEnabled = false, MouseStyle = "spot", CursorScale = 150 }, 2);
             if (!await Check(r2, 1.2, 3.5)) return 4;
+
+            // 2b) Eski usul (GDI) ham ishlashi kerak
+            var r3 = await Record(new RecordOptions { Mode = "full", Folder = dir, FileName = "gdi", MicEnabled = false, SysEnabled = false, OutHeight = 720, CaptureMethod = "gdi", MouseStyle = "dot" }, 2);
+            if (!await Check(r3, 1.2, 3.5)) return 8;
+
+            // 2c) Tezlik sinovi
+            var st = await SpeedTest.RunAsync(new RecordOptions(), (p, t) => Log.Write($"  sinov {p}%: {t}"));
+            Log.Write("Tezlik sinovi: " + System.Text.Json.JsonSerializer.Serialize(st));
 
             // 3) Ovozni birlashtirish (shovqin filtri bilan)
             var mic = Path.Combine(dir, "mic.wav");
@@ -72,7 +80,7 @@ public static class SelfTest
     {
         if (!r.Ok || r.Path == null || !File.Exists(r.Path)) { Log.Write("FAIL: " + r.Error); return false; }
         var d = await Ffmpeg.DurationAsync(r.Path);
-        Log.Write($"OK {Path.GetFileName(r.Path)}: {r.Width}x{r.Height}, {d:0.00}s, {r.Size} bayt, markerlar: {r.Markers}");
+        Log.Write($"OK {Path.GetFileName(r.Path)}: {r.Width}x{r.Height}, {d:0.00}s, {r.Size} bayt, markerlar: {r.Markers}, usul: {r.CaptureMethod}, ulgurmadi: {r.DupPercent}%");
         foreach (var w in r.Warnings) Log.Write("  ogohlantirish: " + w);
         if (d < min || d > max) { Log.Write($"FAIL: davomiylik {d}"); return false; }
         return true;

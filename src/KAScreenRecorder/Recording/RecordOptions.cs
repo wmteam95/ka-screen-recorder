@@ -38,6 +38,20 @@ public sealed class RecordOptions
     public string FollowSmooth = "mid";    // low | mid | high
     public bool CaptureLayered;            // CAPTUREBLT: shaffof oynalar (kursor miltillashi mumkin)
 
+    // Sichqoncha effektlari (v1.1)
+    public string MouseStyle = "glow";     // none | glow | ring | spot | dot
+    public string HlColor = "#F5B400";
+    public int HlSize = 64;                // 1080p dagi diametr, px
+    public int HlOpacity = 45;             // %
+    public string LeftColor = "#E5484D";
+    public string RightColor = "#3B82F6";
+    public bool HoldEffect = true;
+    public int CursorScale = 125;          // %
+
+    // Tezlik (v1.1)
+    public string CaptureMethod = "auto";  // auto | dxgi | gdi
+    public string ScaleQuality = "fast";   // fast (bicubic) | best (lanczos)
+
     public bool Countdown = true;
     public bool FocusIcons = true;
     public bool FocusNotifications = true;
@@ -84,6 +98,19 @@ public sealed class RecordOptions
         o.ShowCursor = B("showCursor", true);
         o.FollowSmooth = S("followSmooth", o.FollowSmooth);
         o.CaptureLayered = B("captureLayered", false);
+        o.MouseStyle = S("mouseStyle", o.MouseStyle);
+        if (j["mouseStyle"] == null && j["cursorMode"] != null)
+            o.MouseStyle = S("cursorMode", "ring") switch { "none" => "none", "spotlight" => "spot", _ => "ring" };
+        o.HlColor = S("hlColor", o.HlColor);
+        o.HlSize = Math.Clamp(I("hlSize", 64), 20, 160);
+        o.HlOpacity = Math.Clamp(I("hlOpacity", 45), 5, 100);
+        o.LeftColor = S("leftColor", o.LeftColor);
+        o.RightColor = S("rightColor", o.RightColor);
+        o.HoldEffect = B("holdEffect", true);
+        o.CursorScale = Math.Clamp(I("cursorScale", 125), 50, 300);
+        o.CaptureMethod = S("captureMethod", "auto");
+        o.ScaleQuality = S("scaleQuality", "fast");
+        if (o.Encoder == "qsv") o.Encoder = "mf";
         o.Countdown = B("countdown", true);
         o.FocusIcons = B("focusIcons", true);
         o.FocusNotifications = B("focusNotifications", true);

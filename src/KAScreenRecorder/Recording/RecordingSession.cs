@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -27,6 +28,8 @@ public sealed class RecordingResult
     public bool Vertical { get; set; }
     public int Width { get; set; }
     public int Height { get; set; }
+    public double DupPercent { get; set; }
+    public string CaptureMethod { get; set; } = "";
 }
 
 /// <summary>Bitta yozuv: ekranni olish, effektlar, ffmpeg ga yuborish, ovoz, oxirida MP4 ga birlashtirish.</summary>
@@ -131,7 +134,7 @@ public sealed class RecordingSession
         _videoTemp = Path.Combine(_tempDir, $"{stamp}-video.mkv");
 
         _encoder = _o.Encoder == "auto" ? await Ffmpeg.DetectEncoderAsync() : _o.Encoder;
-        _video = new VideoWriter(_srcW, _srcH, _outW, _outH, _o.Fps, _encoder, _o.Quality, _videoTemp);
+        _video = new VideoWriter(_srcW, _srcH, _outW, _outH, _o.Fps, _encoder, _o.Quality, Benchmark ? null : _videoTemp, _o.ScaleQuality);
 
         if (_o.MicEnabled)
         {
@@ -171,12 +174,19 @@ public sealed class RecordingSession
     public bool ToggleCursorHighlight()
     {
         if (_overlay == null) return false;
-        if (_o.CursorMode == "none") return false;
+        if (_o.MouseStyle == "none") return false;
         _overlay.CursorHighlight = !_overlay.CursorHighlight;
         return _overlay.CursorHighlight;
     }
 
     // ======================= Kadrlarni olish =======================
+    // ----- Statistika (jurnal va ogohlantirish uchun) -----
+    private long _statFrames, _statDups, _statReused;
+    private double _statCaptureMs, _statFxMs;
+    public string CaptureMethodUsed { get; private set; } = "GDI";
+    public volatile bool Benchmark;          // Tezlik sinovi: kutmasdan, imkon qadar tez
+    public long FramesDone => _statFrames + _statReused;
+
     private unsafe void CaptureLoop()
     {
         Native.timeBeginPeriod(1);
@@ -195,11 +205,25 @@ public sealed class RecordingSession
         var bitmap = new Bitmap(_srcW, _srcH, _srcW * 4, PixelFormat.Format32bppRgb, bits);
         var g = Graphics.FromImage(bitmap);
         var frameBytes = _srcW * _srcH * 4;
-        byte[]? last = null;
         long n = 0;
+        var haveFrame = false;
         var windowHandle = new IntPtr(_o.WindowHandle);
         var rop = _o.CaptureLayered ? Native.SRCCOPY | Native.CAPTUREBLT : Native.SRCCOPY;
         var smooth = _o.FollowSmooth switch { "low" => 0.06, "high" => 0.25, _ => 0.12 };
+        var sw = new Stopwatch();
+
+        // Ekranni olish usuli: videokarta (DXGI) yoki eski GDI
+        DxgiCapture? dx = null;
+        if (_o.CaptureMethod != "gdi") dx = DxgiCapture.TryCreate(_monitor);
+        if (dx != null) { dx.SeedFromGdi(); CaptureMethodUsed = "DXGI"; }
+        else CaptureMethodUsed = "GDI";
+        Log.Write("Ekranni olish usuli: " + CaptureMethodUsed);
+
+        // O'zgarishni aniqlash uchun oldingi holat
+        int lastX = int.MinValue, lastY = int.MinValue;
+        Native.POINT lastCur = default;
+        IntPtr lastCurHandle = IntPtr.Zero;
+        var lastAnimating = true;
 
         try
         {
@@ -207,8 +231,8 @@ public sealed class RecordingSession
             {
                 if (Clock.Paused || _video!.Failed) { Thread.Sleep(10); continue; }
                 var now = Clock.Elapsed;
-                var target = (long)(now.TotalSeconds * _o.Fps);
-                if (n > target)
+                var target = Benchmark ? long.MaxValue : (long)(now.TotalSeconds * _o.Fps);
+                if (!Benchmark && n > target)
                 {
                     var next = TimeSpan.FromSeconds((double)n / _o.Fps);
                     var wait = (next - now).TotalMilliseconds;
@@ -216,13 +240,15 @@ public sealed class RecordingSession
                     continue;
                 }
 
-                // Orqada qolgan bo'lsak — oxirgi kadrni takrorlaymiz (video uzunligi ovoz bilan bir xil qoladi)
-                while (last != null && n < target)
+                // Orqada qolgan bo'lsak — oxirgi kadr qayta yuboriladi (ffmpeg o'zi takrorlaydi, nusxa yo'q)
+                if (!Benchmark)
                 {
-                    var dup = _video.Rent();
-                    Buffer.BlockCopy(last, 0, dup, 0, frameBytes);
-                    _video.Enqueue(dup);
-                    n++;
+                    while (haveFrame && n < target)
+                    {
+                        _video.EnqueueRepeat();
+                        _statDups++;
+                        n++;
+                    }
                 }
 
                 // Manba joyi
@@ -230,7 +256,7 @@ public sealed class RecordingSession
                 switch (_o.Mode)
                 {
                     case "follow":
-                        Follow(smooth);
+                        Follow(smooth, dx != null);
                         x = (int)Math.Round(_fx); y = (int)Math.Round(_fy);
                         break;
                     case "window":
@@ -247,32 +273,73 @@ public sealed class RecordingSession
                         break;
                 }
 
-                if (_o.Mode == "window")
+                sw.Restart();
+                var desktopChanged = true;
+                if (dx != null)
+                {
+                    try { desktopChanged = dx.Acquire(0); }
+                    catch (Exception ex)
+                    {
+                        Log.Write("DXGI xatosi, GDI ga o'tildi: " + ex.Message);
+                        dx.Dispose();
+                        dx = null;
+                        CaptureMethodUsed = "GDI";
+                    }
+                }
+
+                // Hech narsa o'zgarmagan bo'lsa — oldingi tayyor kadrni qayta yuboramiz
+                while (_hooks!.Keys.TryDequeue(out var k)) { _overlay!.AddKey(k); desktopChanged = true; }
+                while (_hooks.Clicks.TryDequeue(out var c)) { _overlay!.AddClick(c); desktopChanged = true; }
+                _overlay!.UpdateButtons(now);
+                Native.GetCursorPos(out var cp);
+                var ci = new Native.CURSORINFO { cbSize = Marshal.SizeOf<Native.CURSORINFO>() };
+                Native.GetCursorInfo(ref ci);
+                var animating = _overlay.IsAnimating(now);
+                var same = dx != null && haveFrame && !desktopChanged && !animating && !lastAnimating && !Benchmark
+                           && x == lastX && y == lastY && cp.X == lastCur.X && cp.Y == lastCur.Y && ci.hCursor == lastCurHandle;
+                lastAnimating = animating;
+                if (same)
+                {
+                    _video.EnqueueRepeat();
+                    _statReused++;
+                    n++;
+                    continue;
+                }
+                lastX = x; lastY = y; lastCur = cp; lastCurHandle = ci.hCursor;
+
+                if (dx != null)
+                {
+                    dx.CopyRect(bits, _srcW, _srcH, x, y);
+                }
+                else if (_o.Mode == "window")
                 {
                     Native.PatBlt(memDc, 0, 0, _srcW, _srcH, Native.BLACKNESS);
                     Native.BitBlt(memDc, 0, 0, Math.Min(_srcW, _fixedRect.Width), Math.Min(_srcH, _fixedRect.Height), screenDc, x, y, rop);
+                    Native.GdiFlush();
                 }
-                else Native.BitBlt(memDc, 0, 0, _srcW, _srcH, screenDc, x, y, rop);
-                Native.GdiFlush();
+                else
+                {
+                    Native.BitBlt(memDc, 0, 0, _srcW, _srcH, screenDc, x, y, rop);
+                    Native.GdiFlush();
+                }
+                _statCaptureMs += sw.Elapsed.TotalMilliseconds;
 
                 // Effektlar
-                while (_hooks!.Keys.TryDequeue(out var k)) _overlay!.AddKey(k);
-                while (_hooks.Clicks.TryDequeue(out var c)) _overlay!.AddClick(c);
-
-                Native.GetCursorPos(out var cp);
+                sw.Restart();
                 var cur = new Point(cp.X - x, cp.Y - y);
-                _overlay!.DrawUnderCursor(g, cur, true);
+                _overlay.DrawUnderCursor(g, cur, (ci.flags & Native.CURSOR_SHOWING) != 0);
                 g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
-                _overlay.DrawCursor(memDc, x, y, out _);
+                _overlay.DrawCursor(memDc, x, y, out _, out _);
                 Native.GdiFlush();
                 _overlay.DrawOver(g, now, x, y, _srcW, _srcH);
                 g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
+                _statFxMs += sw.Elapsed.TotalMilliseconds;
 
                 var frame = _video.Rent();
                 Marshal.Copy(bits, frame, 0, frameBytes);
                 _video.Enqueue(frame);
-                last ??= new byte[frameBytes];
-                Buffer.BlockCopy(frame, 0, last, 0, frameBytes);
+                haveFrame = true;
+                _statFrames++;
                 n++;
             }
         }
@@ -283,6 +350,7 @@ public sealed class RecordingSession
         }
         finally
         {
+            dx?.Dispose();
             g.Dispose();
             bitmap.Dispose();
             Native.SelectObject(memDc, old);
@@ -293,11 +361,26 @@ public sealed class RecordingSession
         }
     }
 
+    /// <summary>Kadrlar statistikasi: (jami, takrorlangan — ulgurmadi, foiz).</summary>
+    public (long total, long dups, double pct) DupStats()
+    {
+        var total = _statFrames + _statReused + _statDups;
+        return (total, _statDups, total > 0 ? 100.0 * _statDups / total : 0);
+    }
+
+    private string StatsLine()
+    {
+        var (total, dups, pct) = DupStats();
+        var cap = _statFrames > 0 ? _statCaptureMs / _statFrames : 0;
+        var fx = _statFrames > 0 ? _statFxMs / _statFrames : 0;
+        return $"usul: {CaptureMethodUsed}, kadrlar: {total}, yangi: {_statFrames}, o'zgarmagan: {_statReused}, ulgurmadi: {dups} ({pct:0.0}%), olish: {cap:0.0} ms, effekt: {fx:0.0} ms";
+    }
+
     /// <summary>Ergashish: kursor kadrning ichki 60% qismidan chiqsa, kadr silliq suriladi.</summary>
-    private void Follow(double smooth)
+    private void Follow(double smooth, bool lockMonitor)
     {
         Native.GetCursorPos(out var c);
-        var mon = Screen.FromPoint(new Point(c.X, c.Y)).Bounds;
+        var mon = lockMonitor ? _monitor : Screen.FromPoint(new Point(c.X, c.Y)).Bounds;
         double w = _srcW, h = _srcH;
         double mx = w * 0.2, my = h * 0.2;
         if (c.X < _tx + mx) _tx = c.X - mx;
@@ -336,6 +419,8 @@ public sealed class RecordingSession
 
         res.Warnings.AddRange(_warnings);
         res.Duration = total.TotalSeconds;
+        res.DupPercent = Math.Round(DupStats().pct, 1);
+        res.CaptureMethod = CaptureMethodUsed;
         lock (_markers) res.Markers = _markers.Count;
 
         if (!videoOk || !File.Exists(_videoTemp))
@@ -392,8 +477,23 @@ public sealed class RecordingSession
         res.Ok = true;
         res.Path = final;
         res.Size = File.Exists(final) ? new FileInfo(final).Length : 0;
-        Log.Write($"Yozuv tayyor: {final} ({res.Duration:0.0}s, {res.Size} bayt, kadr: {_video?.Frames})");
+        Log.Write($"Yozuv tayyor: {final} ({res.Duration:0.0}s, {res.Size} bayt) — {StatsLine()}");
         return res;
+    }
+
+    /// <summary>Tezlik sinovi uchun: to'xtatadi va sekundiga necha kadr ishlanganini qaytaradi.</summary>
+    public async Task<(double fps, double captureMs, string method)> StopBenchmarkAsync()
+    {
+        var t = Clock.Elapsed.TotalSeconds;
+        var frames = FramesDone;
+        _running = false;
+        _thread?.Join(3000);
+        _hooks?.Dispose();
+        if (_video != null) { await _video.FinishAsync(); _video.Dispose(); }
+        _overlay?.Dispose();
+        TryDeleteDir(_tempDir);
+        var cap = _statFrames > 0 ? _statCaptureMs / _statFrames : 0;
+        return (t > 0 ? frames / t : 0, cap, CaptureMethodUsed);
     }
 
     /// <summary>Xato bo'lsa — hammasini to'xtatib, vaqtinchalik fayllarni qoldiradi.</summary>

@@ -251,7 +251,7 @@ function pageRec(m) {
   const eff = [
     ['showKeys', "Hotkey ko'rsatish", keyDesc],
     ['clickEffect', 'Bosish effekti', "Chap sariq, o'ng ko'k doiracha"],
-    ['cursorOn', 'Kursor ajratish', s.cursorMode === 'spotlight' ? 'Spotlight' : 'Sariq halqa'],
+    ['cursorOn', 'Kursor ajratish', STYLE_NAMES[s.mouseStyle] || 'Yumshoq yorug\'lik'],
     ['countdown', '3-2-1 sanoq', "Start'dan keyin 3 soniya"],
     ['focusMode', 'Fokus rejimi', 'Bildirishnoma, ikonkalar yashirin'],
     ['markers', 'Marker', s.hotkeys.marker],
@@ -391,7 +391,9 @@ function recordOptions(extra = {}) {
     micEnabled: s.micEnabled, micDevice: s.micDevice, micVolume: s.micVolume, noise: s.noise,
     sysEnabled: s.sysEnabled, sysDevice: s.sysDevice, sysVolume: s.sysVolume,
     showKeys: s.showKeys, keysAll: s.keysAll, keyPos: s.keyPos, keySize: s.keySize, keyMs: s.keyMs, saveSrt: s.saveSrt,
-    clickEffect: s.clickEffect, cursorMode: s.cursorOn ? s.cursorMode : 'none', showCursor: s.showCursor, followSmooth: s.followSmooth, captureLayered: s.captureLayered,
+    clickEffect: s.clickEffect, mouseStyle: s.cursorOn ? s.mouseStyle : 'none', showCursor: s.showCursor, followSmooth: s.followSmooth, captureLayered: s.captureLayered,
+    hlColor: s.hlColor, hlSize: s.hlSize, hlOpacity: s.hlOpacity, leftColor: s.leftColor, rightColor: s.rightColor, holdEffect: s.holdEffect, cursorScale: s.cursorScale,
+    captureMethod: s.captureMethod, scaleQuality: s.scaleQuality,
     countdown: s.countdown, focusIcons: s.focusMode && s.focusIcons, focusNotifications: s.focusMode && s.focusNotifications,
     markers: s.markers, hideWindow: s.hideWindow,
     folder: folder(), fileName: resolveName(s, sizeStr()),
@@ -450,7 +452,11 @@ function onRecorded(r) {
     h('div', { class: 'result' }, icon('check', 20), h('div', { class: 'col' }, h('strong', null, 'Video saqlandi'),
       h('span', { class: 'muted small' }, `${fmtDur(r.duration)} · ${fmtSize(r.size)} · ${r.width}×${r.height}` + (r.markers ? ` · ${r.markers} ta marker` : '')))),
     S().askName ? h('div', { class: 'field' }, h('span', null, 'Fayl nomi'), nameInp) : h('div', { class: 'path' }, name),
-    (r.warnings || []).map((w) => h('div', { class: 'warn small' }, icon('warn', 15), w)));
+    (r.warnings || []).map((w) => h('div', { class: 'warn small' }, icon('warn', 15), w)),
+    r.dupPercent > 3 ? h('div', { class: 'slow-box' }, icon('warn', 18),
+      h('div', { class: 'col gap4 grow' }, h('strong', null, `Kompyuter ulgurmadi: kadrlarning ${String(r.dupPercent).replace('.', ',')}% takrorlandi`),
+        h('span', { class: 'small' }, "Video biroz \"qotib\" ko'rinishi mumkin. Keyingi safar 30 fps yoki 720p'ni tanlang yoki Tezlik sinovini o'tkazing.")),
+      h('button', { class: 'btn small ghost', onClick: () => { closeModal(); settingsPage = 'tezlik'; go('settings'); } }, 'Tezlik sinovi')) : null);
   modal('Tayyor', body, [
     h('button', { class: 'btn ghost', onClick: async () => { if (await rename()) { call('showInFolder', { path: current }); closeModal(); } } }, 'Papkada ko\'rsatish'),
     h('button', { class: 'btn primary', onClick: async () => { if (await rename()) { call('openFile', { path: current }); closeModal(); } } }, icon('play', 15), 'Ochish'),
@@ -542,7 +548,7 @@ function deleteRec(r) {
 
 // ======================= Sozlamalar =======================
 const SETTINGS_PAGES = [
-  ['umumiy', 'Umumiy'], ['video', 'Video'], ['ovoz', 'Ovoz'], ['hotkey', "Hotkey'lar"], ['effekt', 'Effektlar'], ['fayl', 'Fayl nomi'], ['yangi', 'Yangilanish'],
+  ['umumiy', 'Umumiy'], ['video', 'Video'], ['ovoz', 'Ovoz'], ['hotkey', "Hotkey'lar"], ['effekt', 'Effektlar'], ['sichqoncha', 'Sichqoncha'], ['tezlik', 'Tezlik'], ['fayl', 'Fayl nomi'], ['yangi', 'Yangilanish'],
 ];
 
 function pageSettings(m) {
@@ -550,7 +556,7 @@ function pageSettings(m) {
   const sub = h('nav', { class: 'subnav', 'aria-label': 'Sozlamalar bo\'limlari' }, label('Sozlamalar'),
     SETTINGS_PAGES.map(([id, name]) => h('button', { class: 'subnav-item' + (settingsPage === id ? ' active' : ''), onClick: () => { settingsPage = id; render(); } }, name)));
   const body = h('div', { class: 'settings-body' });
-  ({ umumiy: setUmumiy, video: setVideo, ovoz: setOvoz, hotkey: setHotkey, effekt: setEffekt, fayl: setFayl, yangi: setYangi })[settingsPage](body);
+  ({ umumiy: setUmumiy, video: setVideo, ovoz: setOvoz, hotkey: setHotkey, effekt: setEffekt, sichqoncha: setSichqoncha, tezlik: setTezlik, fayl: setFayl, yangi: setYangi })[settingsPage](body);
   m.append(sub, body);
 }
 
@@ -580,7 +586,7 @@ function setVideo(b) {
   b.append(pageTitle('Video'),
     card(
       row('Format', 'Natija MP4 (H.264 video + AAC ovoz) — hamma joyda ochiladi', h('span', { class: 'text' }, 'MP4')),
-      row('Kodlovchi', "Videokarta bo'lsa, u ishlatiladi — kompyuter kamroq qiziydi", select(s.encoder, [['auto', encLabel], ['nvenc', 'NVIDIA (NVENC)'], ['qsv', 'Intel (Quick Sync)'], ['amf', 'AMD (AMF)'], ['x264', 'Protsessor (x264)']], (v) => set('encoder', v))),
+      row('Kodlovchi', "Videokarta bo'lsa, u ishlatiladi — kompyuter kamroq qiziydi", select(s.encoder, [['auto', encLabel], ['nvenc', 'NVIDIA (NVENC)'], ['amf', 'AMD (AMF)'], ['mf', 'Intel / boshqa (Media Foundation)'], ['x264', 'Protsessor (x264)']], (v) => set('encoder', v))),
       row('Sifat', 'Yuqori — dars uchun tavsiya etiladi', select(s.quality, [['high', 'Yuqori (dars uchun)'], ['medium', "O'rta"], ['small', 'Kichik fayl']], (v) => set('quality', v))),
       row('Kursorni ko\'rsatish', null, sw('showCursor')),
       row('Ergashish silliqligi', "Sichqonchaga ergashish rejimida kadr qanchalik tez surilishi", select(s.followSmooth, [['low', 'Sekin (eng silliq)'], ['mid', "O'rta"], ['high', 'Tez']], (v) => set('followSmooth', v))),
@@ -650,11 +656,6 @@ function setEffekt(b) {
       row("O'lcham", null, select(s.keySize, [['s', 'Kichik'], ['m', "O'rta"], ['l', 'Katta']], (v) => set('keySize', v))),
       row("Ko'rinish vaqti", null, select(s.keyMs, [[1000, '1 soniya'], [1500, '1,5 soniya'], [2000, '2 soniya'], [3000, '3 soniya']], (v) => set('keyMs', +v))),
       row(".srt faylga ham saqlash", "Montajda hotkey'larni subtitr sifatida qo'yish uchun", sw('saveSrt'))),
-    h('h2', { class: 'h2' }, 'Sichqoncha'),
-    card(
-      row('Bosish effekti', "Chap tugma — sariq, o'ng tugma — ko'k doiracha", sw('clickEffect')),
-      row('Kursor ajratish', null, sw('cursorOn')),
-      row('Ajratish turi', 'Spotlight — kursor atrofidan tashqari hamma joy xiralashadi', select(s.cursorMode, [['ring', 'Sariq halqa'], ['spotlight', 'Spotlight']], (v) => set('cursorMode', v)))),
     h('h2', { class: 'h2' }, 'Yozish jarayoni'),
     card(
       row('3-2-1 sanoq', null, sw('countdown')),
@@ -697,6 +698,204 @@ function setYangi(b) {
       h('button', { class: 'btn', onClick: () => checkUpdate(true) }, 'Yangilanishni tekshirish'),
       h('button', { class: 'btn ghost', onClick: () => open(REPO_URL + '/releases') }, icon('external', 15), 'Barcha versiyalar')),
     h('p', { class: 'muted small' }, "Yangilanganda sozlamalar, profillar va yozuvlar ro'yxati saqlanib qoladi."));
+}
+
+// ======================= Sichqoncha effektlari =======================
+const STYLE_NAMES = { glow: "Yumshoq yorug'lik", ring: 'Halqa', spot: 'Spotlight', dot: 'Nuqta' };
+const HL_COLORS = [['#F5B400', 'Sariq'], ['#3FB27F', 'Yashil'], ['#3B82F6', "Ko'k"], ['#EC4899', 'Pushti'], ['#FFFFFF', 'Oq']];
+const LEFT_COLORS = [['#E5484D', 'Qizil'], ['#F5B400', 'Sariq'], ['#3FB27F', 'Yashil'], ['#A855F7', 'Binafsha'], ['#FFFFFF', 'Oq']];
+const RIGHT_COLORS = [['#3B82F6', "Ko'k"], ['#06B6D4', 'Moviy'], ['#3FB27F', 'Yashil'], ['#F97316', "To'q sariq"], ['#FFFFFF', 'Oq']];
+const MOUSE_DEFAULTS = { mouseStyle: 'glow', hlColor: '#F5B400', hlSize: 64, hlOpacity: 45, clickEffect: true, leftColor: '#E5484D', rightColor: '#3B82F6', holdEffect: true, cursorScale: 125 };
+
+function swatches(key, list) {
+  const wrap = h('div', { class: 'row gap8' });
+  const draw = () => {
+    wrap.innerHTML = '';
+    list.forEach(([hex, name]) => wrap.append(h('button', { class: 'swatch' + (S()[key] === hex ? ' active' : ''), style: { background: hex }, 'aria-label': name, title: name, onClick: () => { set(key, hex); draw(); } })));
+    const custom = h('input', { type: 'color', class: 'swatch-custom', value: S()[key], title: 'Boshqa rang', 'aria-label': 'Boshqa rang', onInput: (e) => set(key, e.target.value.toUpperCase()) });
+    wrap.append(custom);
+  };
+  draw();
+  return wrap;
+}
+
+function rangeRow(title, key, min, max, step, unit) {
+  const val = h('span', { class: 'vol' }, S()[key] + unit);
+  return row(title, null, h('div', { class: 'row gap8' },
+    h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(S()[key]), 'aria-label': title, onInput: (e) => { set(key, +e.target.value); val.textContent = e.target.value + unit; } }), val));
+}
+
+function setSichqoncha(b) {
+  const s = S();
+  const styleBtns = h('div', { class: 'grid4' }, Object.entries(STYLE_NAMES).map(([id, name]) =>
+    h('button', { class: 'style-card' + (s.mouseStyle === id ? ' active' : ''), onClick: () => { set('mouseStyle', id); set('cursorOn', true); render(); } },
+      h('span', { class: 'style-ico ' + id }), h('span', null, name))));
+  const canvas = h('canvas', { class: 'fx-canvas', width: '680', height: '600', 'aria-label': 'Jonli namuna' });
+  b.append(pageTitle('Sichqoncha effektlari', "Effektlar faqat videoda ko'rinadi, ekraningizda emas."),
+    h('div', { class: 'fx-layout' },
+      h('div', { class: 'col gap12 grow' },
+        card(row('Kursorni ajratish', null, sw('cursorOn'))),
+        label('Uslub'), styleBtns,
+        card(
+          row('Rang', null, swatches('hlColor', HL_COLORS)),
+          rangeRow("O'lcham", 'hlSize', 30, 120, 2, ' px'),
+          rangeRow('Shaffoflik', 'hlOpacity', 15, 90, 5, '%')),
+        card(
+          row('Bosish effekti', "Bosilgan joydan to'lqin tarqaladi", sw('clickEffect')),
+          row('Chap tugma rangi', null, swatches('leftColor', LEFT_COLORS)),
+          row("O'ng tugma rangi", null, swatches('rightColor', RIGHT_COLORS)),
+          row('Ushlab turish belgisi', "Tugma bosib turilganda (sudrash) halqa to'lib turadi", sw('holdEffect'))),
+        card(row("Kursor o'lchami", 'Kichik videolarda (720p, Shorts) kursor yaxshi ko\'rinishi uchun', seg(s.cursorScale, [[100, '100%'], [125, '125%'], [150, '150%'], [200, '200%']], (v) => { set('cursorScale', v); render(); })))),
+      h('aside', { class: 'fx-side col gap10' },
+        label('Jonli namuna'), canvas,
+        h('div', { class: 'row gap12 wrap muted small' },
+          h('span', { class: 'row gap6' }, h('span', { class: 'leg', style: { borderColor: s.leftColor } }), 'chap bosish'),
+          h('span', { class: 'row gap6' }, h('span', { class: 'leg', style: { borderColor: s.rightColor } }), "o'ng bosish"),
+          h('span', { class: 'row gap6' }, h('span', { class: 'leg fill', style: { borderColor: s.leftColor, background: s.leftColor + '66' } }), 'sudrash')),
+        h('p', { class: 'muted small' }, "Standart: sariq yorug'lik, chap bosish qizil, o'ng bosish ko'k."),
+        h('button', { class: 'btn small ghost', onClick: () => { Object.entries(MOUSE_DEFAULTS).forEach(([k, v]) => set(k, v)); set('cursorOn', true); render(); } }, 'Standart holatga qaytarish'))));
+  startFxPreview(canvas);
+}
+
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/** Jonli namuna: Excel'ga o'xshash fon, kursor harakatlanadi, bosadi va sudraydi. */
+function startFxPreview(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = 340, H = 300;
+  ctx.scale(2, 2);
+  const t0 = performance.now();
+  const pts = [[90, 90], [230, 112], [118, 200], [250, 230]];
+  const clicks = [{ at: 0, x: 90, y: 90, right: false }, { at: 0.25, x: 230, y: 112, right: true }, { at: 0.75, x: 250, y: 230, right: false }];
+  const T = 6;
+  const frame = () => {
+    if (!canvas.isConnected) return;
+    const s = S();
+    const p = (((performance.now() - t0) / 1000) % T) / T;
+    const seg = Math.floor(p * 4), f = (p * 4) % 1;
+    const a = pts[seg], bb = pts[(seg + 1) % 4];
+    const e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+    const drag = seg === 2;
+    const k = drag ? f : e;
+    const x = a[0] + (bb[0] - a[0]) * k, y = a[1] + (bb[1] - a[1]) * k;
+
+    // fon
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#d5d9df'; ctx.lineWidth = 1;
+    for (let gx = 0; gx <= W; gx += 68) { ctx.beginPath(); ctx.moveTo(gx + 0.5, 24); ctx.lineTo(gx + 0.5, H); ctx.stroke(); }
+    for (let gy = 24; gy <= H; gy += 22) { ctx.beginPath(); ctx.moveTo(0, gy + 0.5); ctx.lineTo(W, gy + 0.5); ctx.stroke(); }
+    ctx.fillStyle = '#1f6e43'; ctx.fillRect(0, 0, W, 24);
+    ctx.fillStyle = '#fff'; ctx.font = '600 10.5px Inter, Segoe UI, sans-serif'; ctx.fillText('Hisobot.xlsx — Excel', 10, 16);
+    // belgilangan kataklar
+    const selW = drag ? Math.max(0, x - 118) : seg === 3 ? 132 : 0, selH = drag ? Math.max(0, y - 200) : seg === 3 ? 30 : 0;
+    if (selW > 2) { ctx.fillStyle = 'rgba(31,110,67,.15)'; ctx.fillRect(118, 200, selW, selH); ctx.strokeStyle = '#1f6e43'; ctx.lineWidth = 1.5; ctx.strokeRect(118, 200, selW, selH); }
+
+    const on = s.cursorOn;
+    const R = s.hlSize / 2, op = s.hlOpacity / 100;
+    if (on && s.mouseStyle === 'spot') {
+      const g = ctx.createRadialGradient(x, y, R * 1.6, x, y, R * 1.6 + 14);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${0.25 + op * 0.6})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    if (on && s.mouseStyle === 'glow') {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, rgba(s.hlColor, op)); g.addColorStop(0.35, rgba(s.hlColor, op * 0.8)); g.addColorStop(0.65, rgba(s.hlColor, op * 0.35)); g.addColorStop(1, rgba(s.hlColor, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    }
+    if (on && s.mouseStyle === 'ring') {
+      const rr = R * 0.7;
+      ctx.fillStyle = rgba(s.hlColor, op * 0.45); ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = rgba(s.hlColor, Math.min(1, op + 0.35)); ctx.lineWidth = 3; ctx.stroke();
+    }
+    // bosish to'lqinlari
+    if (s.clickEffect) {
+      for (const c of clicks) {
+        let age = p - c.at; if (age < 0) age += 1;
+        const ms = age * T * 1000;
+        if (ms >= 600) continue;
+        const kk0 = ms / 600, col = c.right ? s.rightColor : s.leftColor;
+        for (const d of [0, 0.25]) {
+          const kk = Math.max(0, Math.min(1, (kk0 - d) / (1 - d)));
+          if (kk <= 0) continue;
+          const r = 8 + 30 * kk;
+          ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+          if (d === 0) { ctx.fillStyle = rgba(col, 0.18 * (1 - kk)); ctx.fill(); }
+          ctx.strokeStyle = rgba(col, 0.9 * (1 - kk)); ctx.lineWidth = 3; ctx.stroke();
+        }
+      }
+    }
+    if (s.holdEffect && drag) {
+      ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(s.leftColor, 0.35); ctx.fill(); ctx.strokeStyle = rgba(s.leftColor, 0.95); ctx.lineWidth = 3; ctx.stroke();
+    }
+    // kursor
+    if (on && s.mouseStyle === 'dot') {
+      const r = 9 * s.cursorScale / 100;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = s.hlColor; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    } else {
+      const c = 18 * s.cursorScale / 100 / 24;
+      ctx.save(); ctx.translate(x - 4 * c, y - 2 * c); ctx.scale(c, c);
+      ctx.beginPath(); ctx.moveTo(4, 2); ctx.lineTo(19, 11.5); ctx.lineTo(12.5, 12.9); ctx.lineTo(9.3, 20); ctx.closePath();
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.restore();
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// ======================= Tezlik =======================
+let speedState = { running: false, pct: 0, text: '' };
+on('speedProgress', (d) => {
+  speedState.pct = d.pct; speedState.text = d.text;
+  const bar = $('#speedBar'); if (bar) bar.style.width = d.pct + '%';
+  const t = $('#speedText'); if (t) t.textContent = d.text;
+});
+
+async function runSpeedTest() {
+  if (speedState.running || recState !== 'idle') return;
+  speedState = { running: true, pct: 0, text: 'Tayyorlanmoqda…' };
+  render();
+  try {
+    const r = await call('speedTest', { options: recordOptions() });
+    set('lastSpeedTest', { ...r, at: new Date().toISOString() });
+  } catch (e) { toast(e.message, 'err'); }
+  speedState.running = false;
+  render();
+}
+
+function setTezlik(b) {
+  const s = S();
+  const r = s.lastSpeedTest;
+  const VERD = { ok: ['Mos', 'v-ok'], edge: ['Chegarada', 'v-edge'], bad: ['Ulgurmaydi', 'v-bad'] };
+  const test = h('section', { class: 'card col gap12 pad16' },
+    h('div', { class: 'row gap12' },
+      h('div', { class: 'col grow' }, h('strong', { class: 'big' }, 'Tezlik sinovi'), h('span', { class: 'muted small' }, 'Ekran bir necha soniya sinov uchun yoziladi (saqlanmaydi). Taxminan 15 soniya.')),
+      h('button', { class: 'btn primary', onClick: runSpeedTest, disabled: speedState.running ? true : null }, speedState.running ? 'Sinov ketmoqda…' : 'Sinovni boshlash')),
+    speedState.running ? h('div', { class: 'col gap6' },
+      h('div', { class: 'bar' }, h('div', { class: 'bar-fill', id: 'speedBar', style: { width: speedState.pct + '%' } })),
+      h('span', { class: 'muted small', id: 'speedText' }, speedState.text)) : null,
+    !speedState.running && r ? [
+      h('div', { class: 'grid3' },
+        h('div', { class: 'stat' }, h('span', { class: 'muted small' }, 'Ekranni olish usuli'), h('strong', null, r.method === 'DXGI' ? 'Videokarta (DXGI)' : 'Eski usul (GDI)')),
+        h('div', { class: 'stat' }, h('span', { class: 'muted small' }, 'Kodlovchi'), h('strong', null, r.encoder)),
+        h('div', { class: 'stat' }, h('span', { class: 'muted small' }, 'Bitta kadrni olish'), h('strong', null, String(r.captureMs).replace('.', ',') + ' ms'))),
+      h('div', { class: 'speed-table' },
+        h('div', { class: 'st-row th' }, h('span', null, 'Sozlama'), h('span', null, 'Kerak'), h('span', null, 'Erishildi'), h('span', null, 'Natija')),
+        r.rows.map((x) => h('div', { class: 'st-row' }, h('span', null, x.name), h('span', { class: 'text' }, x.fps + ' fps'), h('span', { class: 'text' }, x.got + ' fps'), h('span', { class: VERD[x.verdict][1] }, VERD[x.verdict][0])))),
+      h('div', { class: 'result-box row gap12' },
+        h('div', { class: 'col grow' }, h('span', { class: 'small' }, 'Tavsiya · ' + fmtDate(r.at)),
+          h('strong', { class: 'rec-name' }, r.recommend.ok ? `${r.recommend.name} — kompyuteringiz bemalol tortadi` : `${r.recommend.name} — eng yengil variant`)),
+        h('button', { class: 'btn small', onClick: () => { set('fps', r.recommend.fps); set('outHeight', r.recommend.native ? 0 : r.recommend.height); toast('Tavsiya qilingan sozlama qo\'llandi', 'ok'); } }, "Tavsiyani qo'llash")),
+    ] : null);
+  b.append(pageTitle('Tezlik', 'Kompyuteringizga qaysi sozlama mos kelishini aniqlang.'), test,
+    card(
+      row('Ekranni olish usuli', "Avto — videokarta (DXGI). Muammo bo'lsa, eski usulni (GDI) tanlang", select(s.captureMethod, [['auto', 'Avto (tavsiya)'], ['dxgi', 'Videokarta (DXGI)'], ['gdi', 'Eski usul (GDI)']], (v) => set('captureMethod', v))),
+      row("O'lchamni kichraytirish sifati", 'Tez — kuchsiz kompyuterlar uchun, farqi deyarli sezilmaydi', select(s.scaleQuality, [['fast', 'Tez (tavsiya)'], ['best', 'Eng yuqori']], (v) => set('scaleQuality', v))),
+      row("Ekran o'zgarmasa, kadrni qayta olmaslik", 'Dars videolarida kompyuter yukini ancha kamaytiradi', h('span', { class: 'ok' }, 'Doim yoqilgan'))));
 }
 
 // ======================= Haqida =======================

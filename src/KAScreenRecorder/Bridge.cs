@@ -145,6 +145,14 @@ public sealed class Bridge
                 return File.Exists(p) ? await File.ReadAllTextAsync(p) : "";
             }
 
+            case "speedTest":
+            {
+                if (_owner.Recorder?.IsActive == true) throw new Exception("Avval yozishni to'xtating.");
+                AudioDevices.StopMonitor();
+                var o = RecordOptions.From(a?["options"]);
+                return await SpeedTest.RunAsync(o, (pct, text) => _owner.PostEvent("speedProgress", new { pct, text }));
+            }
+
             case "checkUpdate":
                 return await UpdateService.CheckAsync();
 

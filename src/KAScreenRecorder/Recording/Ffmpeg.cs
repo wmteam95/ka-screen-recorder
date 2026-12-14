@@ -26,7 +26,7 @@ public static class Ffmpeg
         try
         {
             if (_detected != null) return _detected;
-            foreach (var enc in new[] { "nvenc", "qsv", "amf" })
+            foreach (var enc in new[] { "nvenc", "amf", "mf" })
             {
                 if (await ProbeAsync(enc)) { _detected = enc; break; }
             }
@@ -41,7 +41,7 @@ public static class Ffmpeg
     {
         if (!Exists) return false;
         var args = "-hide_banner -loglevel error -f lavfi -i color=black:s=640x360:r=30 -frames:v 10 "
-                   + string.Join(' ', EncoderArgs(enc, "medium", 30)) + " -f null -";
+                   + "-pix_fmt " + PixFmt(enc) + " " + string.Join(' ', EncoderArgs(enc, "medium", 30, 640, 360)) + " -f null -";
         try
         {
             var (code, _) = await RunAsync(args, TimeSpan.FromSeconds(15));
@@ -53,42 +53,49 @@ public static class Ffmpeg
     public static string EncoderLabel(string enc) => enc switch
     {
         "nvenc" => "NVIDIA (NVENC)",
-        "qsv" => "Intel (Quick Sync)",
+        "mf" => "Intel / boshqa (Media Foundation)",
+        "qsv" => "Intel / boshqa (Media Foundation)",
         "amf" => "AMD (AMF)",
         _ => "Protsessor (x264)",
     };
 
-    public static IEnumerable<string> EncoderArgs(string enc, string quality, int fps)
+    public static IEnumerable<string> EncoderArgs(string enc, string quality, int fps, int w, int h)
     {
         int q(int hi, int mid, int lo) => quality switch { "small" => lo, "medium" => mid, _ => hi };
         var gop = (fps * 2).ToString(CultureInfo.InvariantCulture);
         switch (enc)
         {
             case "nvenc":
-                return new[] { "-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", q(21, 25, 29).ToString(), "-b:v", "0", "-g", gop, "-pix_fmt", "yuv420p" };
-            case "qsv":
-                return new[] { "-c:v", "h264_qsv", "-preset", "medium", "-global_quality", q(22, 26, 30).ToString(), "-g", gop, "-pix_fmt", "nv12" };
+                return new[] { "-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", q(21, 25, 29).ToString(), "-b:v", "0", "-g", gop };
             case "amf":
                 var qp = q(20, 24, 28).ToString();
-                return new[] { "-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", qp, "-qp_p", qp, "-g", gop, "-pix_fmt", "yuv420p" };
+                return new[] { "-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", qp, "-qp_p", qp, "-g", gop };
+            case "mf":
+            case "qsv":
+            {
+                // Media Foundation: Windows'ning o'z kodlovchisi (Intel/AMD/NVIDIA videokartasi orqali)
+                var bpp = quality switch { "small" => 0.035, "medium" => 0.05, _ => 0.08 };
+                var kbps = (long)Math.Max(1500, w * (double)h * fps * bpp / 1000);
+                return new[] { "-c:v", "h264_mf", "-hw_encoding", "1", "-rate_control", "pc_vbr", "-b:v", kbps + "k", "-g", gop };
+            }
             default:
-                return new[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", q(20, 23, 27).ToString(), "-g", gop, "-pix_fmt", "yuv420p" };
+                return new[] { "-c:v", "libx264", "-preset", "veryfast", "-crf", q(20, 23, 27).ToString(), "-g", gop };
         }
     }
 
     /// <summary>Video filtri: o'lcham, bo'sh joylarni qora bilan to'ldirish, BT.709 rang.</summary>
-    public static string VideoFilter(int srcW, int srcH, int outW, int outH, string pixFmt)
+    public static string VideoFilter(int srcW, int srcH, int outW, int outH, string pixFmt, string scaleQuality = "fast")
     {
         var sb = new StringBuilder();
         if (srcW != outW || srcH != outH)
-            sb.Append($"scale={outW}:{outH}:force_original_aspect_ratio=decrease:flags=lanczos:out_color_matrix=bt709:out_range=tv,format={pixFmt},pad={outW}:{outH}:(ow-iw)/2:(oh-ih)/2:color=black");
+            sb.Append($"scale={outW}:{outH}:force_original_aspect_ratio=decrease:flags={(scaleQuality == "best" ? "lanczos" : "bicubic")}:out_color_matrix=bt709:out_range=tv,format={pixFmt},pad={outW}:{outH}:(ow-iw)/2:(oh-ih)/2:color=black");
         else
             sb.Append($"scale=out_color_matrix=bt709:out_range=tv,format={pixFmt}");
         sb.Append(",setsar=1");
         return sb.ToString();
     }
 
-    public static string PixFmt(string enc) => enc == "qsv" ? "nv12" : "yuv420p";
+    public static string PixFmt(string enc) => enc is "mf" or "qsv" ? "nv12" : "yuv420p";
 
     public static async Task<(int code, string err)> RunAsync(string args, TimeSpan timeout)
     {
@@ -184,7 +191,7 @@ public sealed class VideoWriter : IDisposable
     public volatile bool Failed;
     public long Frames;
 
-    public VideoWriter(int srcW, int srcH, int outW, int outH, int fps, string encoder, string quality, string path)
+    public VideoWriter(int srcW, int srcH, int outW, int outH, int fps, string encoder, string quality, string? path, string scaleQuality = "fast")
     {
         FrameBytes = srcW * srcH * 4;
         var args = new List<string>
@@ -192,10 +199,12 @@ public sealed class VideoWriter : IDisposable
             "-hide_banner", "-loglevel", "error", "-y",
             "-f", "rawvideo", "-pix_fmt", "bgr0", "-video_size", $"{srcW}x{srcH}", "-framerate", fps.ToString(CultureInfo.InvariantCulture),
             "-i", "pipe:0",
-            "-vf", Ffmpeg.VideoFilter(srcW, srcH, outW, outH, Ffmpeg.PixFmt(encoder)),
+            "-vf", Ffmpeg.VideoFilter(srcW, srcH, outW, outH, Ffmpeg.PixFmt(encoder), scaleQuality),
         };
-        args.AddRange(Ffmpeg.EncoderArgs(encoder, quality, fps));
-        args.AddRange(new[] { "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-an", "-f", "matroska", path });
+        args.AddRange(Ffmpeg.EncoderArgs(encoder, quality, fps, outW, outH));
+        args.AddRange(new[] { "-pix_fmt", Ffmpeg.PixFmt(encoder) });
+        args.AddRange(new[] { "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-an" });
+        args.AddRange(path == null ? new[] { "-f", "null", "-" } : new[] { "-f", "matroska", path });
 
         var psi = new ProcessStartInfo(Paths.FfmpegExe)
         {
@@ -216,7 +225,17 @@ public sealed class VideoWriter : IDisposable
         _thread.Start();
     }
 
+    private static readonly byte[] Repeat = Array.Empty<byte>();
+    private byte[]? _last;
+
     public byte[] Rent() => _pool.TryTake(out var b) ? b : new byte[FrameBytes];
+
+    /// <summary>Oldingi kadrni yana bir marta yuboradi (nusxa olinmaydi).</summary>
+    public void EnqueueRepeat()
+    {
+        if (Failed) return;
+        try { _queue.Add(Repeat); } catch (InvalidOperationException) { /* */ }
+    }
 
     /// <summary>Kadrni navbatga qo'yadi (navbat to'lsa kutadi).</summary>
     public void Enqueue(byte[] frame)
@@ -230,11 +249,12 @@ public sealed class VideoWriter : IDisposable
     {
         foreach (var f in _queue.GetConsumingEnumerable())
         {
-            if (!Failed)
+            var buf = ReferenceEquals(f, Repeat) ? _last : f;
+            if (!Failed && buf != null)
             {
                 try
                 {
-                    _stdin.Write(f, 0, FrameBytes);
+                    _stdin.Write(buf, 0, FrameBytes);
                     Interlocked.Increment(ref Frames);
                 }
                 catch (Exception ex)
@@ -243,7 +263,11 @@ public sealed class VideoWriter : IDisposable
                     Log.Write("ffmpeg ga yozib bo'lmadi: " + ex.Message + " / " + Error);
                 }
             }
-            _pool.Add(f);
+            if (!ReferenceEquals(f, Repeat))
+            {
+                if (_last != null) _pool.Add(_last);
+                _last = f;
+            }
         }
     }
 
