@@ -111,7 +111,8 @@ jobs:
 
       - name: Installer hajmi
         shell: pwsh
-        run: Get-ChildItem out\*.exe | ForEach-Object { Write-Host ("{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
+        run: |
+          Get-ChildItem out\*.exe | ForEach-Object { Write-Host ("{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
 
       - name: GitHub Release
         if: steps.ver.outputs.release == 'true' && github.ref == 'refs/heads/main'
