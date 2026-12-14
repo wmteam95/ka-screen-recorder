@@ -38,6 +38,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+[InstallDelete]
+; 1.0.x versiyalarda .NET dastur ichida edi — eski fayllarni tozalaymiz (sozlamalar %LocalAppData% da, ularga tegilmaydi)
+Type: filesandordirs; Name: "{app}\*"
+
 [Files]
 Source: "..\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

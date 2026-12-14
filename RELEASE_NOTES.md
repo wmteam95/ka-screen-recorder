@@ -1,6 +1,6 @@
 ## KA Screen Recorder 1.1.0 — yengil, tez va chiroyli effektlar
 
-**Installer hajmi: ~SIZE MB (oldingi versiya 1.0.1 — 96,7 MB).**
+**Installer hajmi: 5,9 MB (oldingi versiya 1.0.1 — 96,7 MB, 16 barobar kichik).**
 FFmpeg faqat kerakli qismlar bilan qayta yig'ildi, .NET esa installer ichiga qo'shilmaydi: kompyuterda bo'lmasa, o'rnatish paytida bir marta yuklab olinadi (~55 MB, internet kerak).
 
 ### Kuchsiz kompyuterlar uchun
