@@ -161,6 +161,13 @@ public sealed class Bridge
                 await UpdateService.InstallAsync(S("url"), S("version"));
                 return true;
 
+            case "projects":
+            {
+                // Loyihalar ro'yxati saytdan olinadi (umaxmudov.uz/loyihalar)
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
+                return await UpdateService.Http.GetStringAsync("https://umaxmudov.uz/api/portfolio", cts.Token);
+            }
+
             case "openExternal":
             {
                 var url = S("url");

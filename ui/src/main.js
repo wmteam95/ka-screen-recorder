@@ -3,7 +3,7 @@ import { call, on, isHost } from './bridge.js';
 import * as store from './store.js';
 import { state, S, set, resolveName, TOKENS, DEFAULT_HOTKEYS } from './store.js';
 import { h, icon, $, toast, modal, closeModal, modalOpen, fmtDate, fmtTime, fmtDur, fmtSize } from './util.js';
-import { PROJECTS, AUTHOR } from './projects.js';
+import { PROJECTS, AUTHOR, LOYIHALAR, portfolioToGroups } from './projects.js';
 
 const REPO_URL = 'https://github.com/wmteam95/ka-screen-recorder';
 
@@ -92,38 +92,23 @@ function renderUpdateBanner() {
   b.classList.remove('hidden');
 }
 
-// Ro'yxat bitta joydan olinadi: https://wmteam95.github.io (apps.json + projects.json).
+// Ro'yxat bitta joydan olinadi: https://umaxmudov.uz/loyihalar (sayt API'si, C# orqali).
 // Oxirgi muvaffaqiyatli nusxa saqlanadi, internet bo'lmasa o'shanisi ko'rsatiladi.
-const SITE = 'https://wmteam95.github.io';
-const PROJ_CACHE = 'projects-cache-v1';
-function appsToGroup(list) {
-  const all = { abbr: 'VM', title: 'Barcha dasturlar', desc: 'Windows va Android dasturlari bitta sahifada', color: '#0B0D12', links: [{ label: 'Sahifa', url: SITE }] };
-  return [all, ...list.filter((a) => a && a.name && a.url).map((a) => ({
-    abbr: a.abbr || a.name.slice(0, 2).toUpperCase(),
-    title: a.name,
-    desc: [a.tagline, a.platform].filter(Boolean).join(' · '),
-    color: a.color || '#3E5BD8',
-    links: [{ label: 'Yuklab olish', url: a.url }],
-  }))];
-}
-function applyProjects(g, rerender) {
-  if (!g || !Array.isArray(g.apps)) return;
-  projects = { channels: g.channels || projects.channels, sites: g.sites || projects.sites, apps: g.apps };
-  if (rerender && route === 'about' && aboutTab === 'projects') render();
-}
-try { applyProjects(JSON.parse(localStorage.getItem(PROJ_CACHE) || 'null'), false); } catch { /* bo'sh */ }
+const PROJ_CACHE = 'projects-cache-v2';
+try {
+  localStorage.removeItem('projects-cache-v1');
+  projects = portfolioToGroups(JSON.parse(localStorage.getItem(PROJ_CACHE) || 'null')) || projects;
+} catch { /* bo'sh */ }
 
 async function refreshProjects() {
   if (!navigator.onLine) return;
   try {
-    const [ra, rp] = await Promise.all([fetch(SITE + '/apps.json', { cache: 'no-store' }), fetch(SITE + '/projects.json', { cache: 'no-store' })]);
-    if (!ra.ok) return;
-    const apps = await ra.json();
-    const pj = rp.ok ? await rp.json() : {};
-    if (!Array.isArray(apps) || !apps.length) return;
-    const g = { channels: pj.channels, sites: pj.sites, apps: appsToGroup(apps) };
-    try { localStorage.setItem(PROJ_CACHE, JSON.stringify(g)); } catch { /* joy yo'q */ }
-    applyProjects(g, true);
+    const list = JSON.parse(await call('projects')).data;
+    const g = portfolioToGroups(list);
+    if (!g) return;
+    try { localStorage.setItem(PROJ_CACHE, JSON.stringify(list)); } catch { /* joy yo'q */ }
+    projects = g;
+    if (route === 'about' && aboutTab === 'projects') render();
   } catch { /* oflayn */ }
 }
 
@@ -956,7 +941,8 @@ function aboutProjects(m) {
         h('div', { class: 'col grow' }, h('strong', null, p.title), h('span', { class: 'muted small' }, p.desc))),
       h('div', { class: 'row gap8 wrap' }, (p.links || []).map((l) => h('button', { class: 'btn small ghost', onClick: () => open(l.url) }, l.label, ' ↗'))))));
   m.append(
-    h('p', { class: 'muted' }, "Muallifning ta'limiy kanallari, botlari, saytlari va dasturlari. Ro'yxat internet bo'lganda avtomatik yangilanadi."),
+    h('p', { class: 'muted' }, "Muallifning ta'limiy kanallari, botlari, saytlari va dasturlari. Ro'yxat umaxmudov.uz saytidan avtomatik yangilanadi."),
+    h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onClick: () => open(LOYIHALAR) }, 'Saytda ochish ↗')),
     h('div', { class: 'grid3 top' },
       col('Kanal va botlar', 'Telegram va YouTube', projects.channels),
       col('Saytlar', 'Kurslar va xizmatlar', projects.sites),

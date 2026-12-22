@@ -1,5 +1,5 @@
 // Muallif va boshqa loyihalar (umaxmudov.uz → Loyihalar bo'limi asosida).
-// Internet bo'lsa, ro'yxat GitHub'dagi projects.json dan yangilanadi.
+// Quyidagi ro'yxat — internet bo'lmagandagi zaxira; aslida umaxmudov.uz/loyihalar dan olinadi.
 export const AUTHOR = {
   name: 'Valijon Maxmudov',
   role: "IT va texnologiya sohasida bilim va tajribamni sodda, tushunarli va amaliy misollar orqali ulashaman.",
@@ -41,14 +41,45 @@ export const PROJECTS = {
     { abbr: 'uM', title: 'umaxmudov.uz', desc: "Muallifning shaxsiy sayti: kurslar, maqolalar va loyihalar", color: '#374151', links: [site('https://umaxmudov.uz')] },
     { abbr: 'KS', title: 'Kompyuter Savodxonligi kursi', desc: 'Amaliy videodarslar asosidagi tizimli kurs', color: '#2563EB', links: [site('https://www.kompyuter-savodxonligi.uz/'), tg('https://t.me/ks_kursi')] },
     { abbr: 'SA', title: 'SunAI.uz', desc: 'Quyosh stansiyalari samaradorligini hududlar bo\'yicha hisoblash', color: '#CA8A04', links: [site('https://sunai.uz/')] },
+    { abbr: 'VP', title: 'vProjects.uz', desc: "Muallifning barcha loyihalarini nazorat qilish platformasi", color: '#4F46E5', links: [site('https://vprojects.uz/')] },
   ],
   apps: [
-    { abbr: 'VM', title: 'Barcha dasturlar', desc: "Valijon Maxmudovning barcha Windows va Android dasturlari", color: '#0B0D12', links: [{ label: 'Sahifa', url: 'https://wmteam95.github.io' }] },
     { abbr: 'KA', title: 'KA Klaviatura', desc: "O'zbekcha tez yozish trenajori · Windows", color: '#3E5BD8', links: [gh('ka-klaviatura')] },
     { abbr: 'SR', title: 'KA Screen Recorder', desc: "Dars videolari uchun ekran yozish dasturi · Windows", color: '#E5484D', links: [gh('ka-screen-recorder')] },
     { abbr: 'DM', title: 'DM SQL', desc: 'SQL kursi va ichki SQL Server muhiti · Windows', color: '#0F766E', links: [gh('data-maxmudov-sql')] },
+    { abbr: 'KO', title: "KA Ko'zni asra", desc: 'Tanaffus eslatgichi · Windows', color: '#1F8A70', links: [gh('ks-kozni-asra')] },
     { abbr: 'SI', title: 'Solar Installer', desc: "QFES o'rnatuvchilar uchun kalkulyator va qo'llanma · Android", color: '#CA8A04', links: [gh('solar-installer-releases')] },
     { abbr: 'PO', title: 'Pro OS', desc: "Odatlar, rejalar, xarajatlar va kitoblar uchun · Android", color: '#111827', links: [gh('pro-os')] },
     { abbr: 'KS', title: 'KS Students', desc: "Kurs o'quvchilari va to'lovlarni yuritish · Android", color: '#0891B2', links: [gh('kurs-oquvchilar')] },
   ],
 };
+
+// ---------------- umaxmudov.uz/loyihalar ----------------
+// Yagona manba: saytga loyiha qo'shilsa, dasturda o'zi chiqadi. Oxirgi nusxa keshda turadi.
+export const LOYIHALAR = 'https://umaxmudov.uz/loyihalar';
+const CATEGORY = { 1: 'sites', 2: 'apps', 3: 'apps', 4: 'channels', 5: 'channels', 6: 'channels' };
+const norm = (u) => String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+const linkLabel = (u) => (/\/\/(www\.)?t\.me\//.test(u) ? 'Telegram' : /youtu/.test(u) ? 'YouTube' : /github\.com/.test(u) ? 'GitHub' : 'Sayt');
+const guess = (u) => (/github\.com/.test(u) ? 'apps' : /t\.me\/|youtu/.test(u) ? 'channels' : 'sites');
+const firstSentence = (s) => (String(s || '').match(/^.*?[.!?](?=\s|$)/s) || [String(s || '')])[0].replace(/\.$/, '');
+
+export function portfolioToGroups(list) {
+  if (!Array.isArray(list)) return null;
+  const known = new Map(); // tanish loyihalarning belgisi va rangi
+  for (const p of [...PROJECTS.channels, ...PROJECTS.sites, ...PROJECTS.apps]) for (const l of p.links) known.set(norm(l.url), p);
+  const g = { channels: [], sites: [], apps: [] };
+  for (const p of list) {
+    const urls = (p && Array.isArray(p.links) ? p.links : []).map((l) => (typeof l === 'string' ? l : l && l.url)).filter((u) => /^https?:\/\//.test(u || ''));
+    if (!p || !p.title || p.isVisible === false || !urls.length) continue;
+    const k = known.get(norm(urls[0])) || {};
+    const sold = p.status === 'sold' ? p.statusNote || 'Sotilgan' : '';
+    g[CATEGORY[p.categoryId] || guess(urls[0])].push({
+      title: p.title,
+      desc: [firstSentence(p.description), sold].filter(Boolean).join(' · '),
+      abbr: k.abbr || p.title.slice(0, 2).toUpperCase(),
+      color: k.color || '#475569',
+      links: urls.map((url) => ({ label: linkLabel(url), url })),
+    });
+  }
+  return g.channels.length + g.sites.length + g.apps.length ? g : null;
+}

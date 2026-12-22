@@ -55,6 +55,7 @@ async function mock(cmd, args) {
     case 'applyHotkeys': return { failed: [] };
     case 'pickFolder': return { path: null };
     case 'checkUpdate': return { current: '1.0.0', latest: '1.0.0', hasUpdate: false };
+    case 'projects': return (await fetch('portfolio-namuna.json')).text();
     case 'openExternal': window.open(args.url, '_blank'); return true;
     case 'start': setTimeout(() => fire('recorded', { ok: true, path: 'C:\\v\\Test.mp4', duration: 12, size: 5e6, markers: 1, warnings: [] }), 1500); return { started: true };
     case 'speedTest': {

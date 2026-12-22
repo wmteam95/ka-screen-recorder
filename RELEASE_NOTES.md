@@ -1,14 +1,9 @@
-## KA Screen Recorder 1.1.1
+## KA Screen Recorder 1.1.2
 
-**Installer hajmi: ~5,9 MB (1.1.0 bilan bir xil).**
+- **Boshqa loyihalar** ro'yxati endi [umaxmudov.uz/loyihalar](https://umaxmudov.uz/loyihalar) sahifasidan olinadi. Saytga yangi loyiha qo'shilsa, dasturda o'zi chiqadi
+- "Saytda ochish" tugmasi qo'shildi
+- Internet bo'lmasa, oxirgi saqlangan ro'yxat ko'rinadi
 
-- **Tuzatildi:** dastur ichidan yangilashda "Access to the path is denied" xatosi chiqib, yangilanish o'rnatilmay qolardi. Endi installer har safar yangi nom bilan yuklanadi. Antivirus faylni tekshirayotgan bo'lsa, dastur kutib, qayta urinadi. Shunda ham ishga tushmasa, installer joylashgan papka ochiladi.
-- Xato xabarlari o'zbek tilida chiqadi.
+**Installer hajmi:** ~5,9 MB (1.1.1 bilan deyarli bir xil)
 
-### 1.1.0 dagi yangiliklar
-- Installer 96,7 MB dan 5,9 MB ga kichraydi (.NET kerak bo'lsa, o'rnatish paytida bir marta yuklab olinadi)
-- Ekran videokarta orqali olinadi (DXGI), ekran o'zgarmasa kadr qayta ishlanmaydi — kuchsiz kompyuterlarda ham yengil ishlaydi
-- Sozlamalar → Tezlik: tezlik sinovi va mos sozlama tavsiyasi
-- Sozlamalar → Sichqoncha: yumshoq yorug'lik, halqa, spotlight, nuqta; chap/o'ng bosish to'lqinlari, sudrash belgisi, kursor o'lchami
-
-Sozlamalar, profillar va yozuvlar ro'yxati yangilanishda saqlanib qoladi.
+Sozlamalar va ma'lumotlaringiz yangilanishda saqlanib qoladi. Yangilash: dastur ichidagi yangilanishni tekshirish tugmasi yoki quyidagi installer.
